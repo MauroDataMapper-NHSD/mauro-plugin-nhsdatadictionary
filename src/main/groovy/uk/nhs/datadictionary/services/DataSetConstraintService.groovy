@@ -39,7 +39,7 @@ class DataSetConstraintService extends DataDictionaryComponentService<Term, NhsD
     TermCacheableRepository termCacheableRepository
 
     String getStereotype() {
-        "dataSetConstraint"
+        return NhsDataDictionary.DATASET_CONSTRAINT_STEREOTYPE_FOR_PREVIEW
     }
 
 

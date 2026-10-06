@@ -44,13 +44,13 @@ class NhsDDDataSetConstraint extends NhsDataDictionaryComponent <Term> {
 
     @Override
     String getStereotypeForPreview() {
-        "dataSetConstraint"
+        NhsDataDictionary.DATASET_CONSTRAINT_STEREOTYPE_FOR_PREVIEW
     }
 
 
     @Override
     String getPluralStereotypeForWebsite() {
-        "data_set_constraints"
+        "xml_schema_constraints"
     }
 
     @Override
