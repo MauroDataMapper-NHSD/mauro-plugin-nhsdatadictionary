@@ -25,7 +25,12 @@
           "minMultiplicity": 0,
           "maxMultiplicity": 1,
           "dataType": "enumeration",
-          "allowedValues": ["Mandatory", "Required", "Optional", "Pilot"]
+          "allowedValues": {
+            "Mandatory": "Mandatory",
+            "Required": "Required",
+            "Optional": "Optional",
+            "Pilot": "Pilot"
+          }
         },
         {
           "fieldName": "Group repeats",

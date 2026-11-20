@@ -33,10 +33,10 @@
           "minMultiplicity": 0,
           "maxMultiplicity": 1,
           "dataType": "enumeration",
-          "allowedValues": [
-            "client",
-            "supplier"
-          ]
+          "allowedValues": {
+            "client": "client",
+            "supplier": "supplier"
+          }
         },
         {
           "fieldName": "Supplier Role",
