@@ -11,11 +11,11 @@
           "minMultiplicity": 1,
           "maxMultiplicity": 1,
           "dataType": "enumeration",
-          "allowedValues": [
-            "Change Request",
-            "Patch",
-            "Data Dictionary Change Notice"
-          ]
+          "allowedValues": {
+            "Change Request": "Change Request",
+            "Patch": "Patch",
+            "Data Dictionary Change Notice": "Data Dictionary Change Notice"
+          }
         },
         {
           "fieldName": "Reference",
