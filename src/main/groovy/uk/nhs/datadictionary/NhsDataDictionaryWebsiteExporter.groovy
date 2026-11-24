@@ -5,6 +5,8 @@ import groovy.transform.CompileStatic
 import groovy.util.logging.Slf4j
 import groovy.xml.XmlParser
 import io.micronaut.context.ApplicationContext
+import io.micronaut.scheduling.TaskExecutors
+import io.micronaut.scheduling.annotation.ExecuteOn
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import org.maurodata.domain.folder.Folder
@@ -21,6 +23,10 @@ class NhsDataDictionaryWebsiteExporter implements FolderExporterPlugin {
 
     @Inject
     @JsonIgnore
+    WebsiteUtility websiteUtility
+
+    @Inject
+    @JsonIgnore
     ApplicationContext applicationContext
 
 
@@ -32,12 +38,13 @@ class NhsDataDictionaryWebsiteExporter implements FolderExporterPlugin {
     String displayName = 'NHS Data Dictionary DITA Website Exporter'
 
     @Override
+    @ExecuteOn(TaskExecutors.BLOCKING)
     byte[] exportModel(Folder model) {
         NhsDataDictionaryService nhsDataDictionaryService = applicationContext.getBean(NhsDataDictionaryService)
         NhsDataDictionary dataDictionary = nhsDataDictionaryService.buildDataDictionary(model.id)
         nhsDataDictionaryService.setApiProperties(dataDictionary)
         nhsDataDictionaryService.loadBranchInformation(dataDictionary)
-        return WebsiteUtility.generateWebsite(dataDictionary, new DataDictionaryImportParameters())
+        return websiteUtility.generateWebsite(dataDictionary, new DataDictionaryImportParameters())
     }
 
     @Override
@@ -56,6 +63,7 @@ class NhsDataDictionaryWebsiteExporter implements FolderExporterPlugin {
     }
 
     @Override
+    @ExecuteOn(TaskExecutors.BLOCKING)
     byte[] exportModels(Collection<Folder> models) {
         return exportModel(models[0])
     }

@@ -78,6 +78,9 @@ class OtherDataSetItemLinkCell extends OtherDataSetCell {
 
     @Override
     void buildHtml(PublishContext context, MarkupBuilder builder) {
+        System.err.println("Building HTML for OtherDataSetItemLinkCell")
+        System.err.println("${this.name} : ${this.itemLink?.name}")
+
         if (itemLink) {
             builder.p(class: context.paragraphCssClass) {
                 itemLink.buildHtml(context, builder)

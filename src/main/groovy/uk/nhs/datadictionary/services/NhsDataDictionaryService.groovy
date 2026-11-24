@@ -48,7 +48,6 @@ import org.maurodata.persistence.model.PathRepository
 import org.maurodata.persistence.terminology.TerminologyRepository
 import org.maurodata.web.ListResponse
 import org.maurodata.web.PaginationParams
-import uk.nhs.datadictionary.DataDictionaryImportParameters
 import uk.nhs.datadictionary.NhsDDAttribute
 import uk.nhs.datadictionary.NhsDDBranch
 import uk.nhs.datadictionary.NhsDDBusinessDefinition
@@ -60,9 +59,6 @@ import uk.nhs.datadictionary.NhsDDDataSetFolder
 import uk.nhs.datadictionary.NhsDDElement
 import uk.nhs.datadictionary.NhsDDSupportingInformation
 import uk.nhs.datadictionary.NhsDataDictionary
-import uk.nhs.datadictionary.NhsDataDictionaryComponent
-import uk.nhs.datadictionary.fhir.FhirBundle
-import uk.nhs.datadictionary.fhir.FhirEntry
 import uk.nhs.datadictionary.integritychecks.IntegrityCheck
 import uk.nhs.datadictionary.integritychecks.IntegrityCheckError
 import uk.nhs.datadictionary.publish.MauroCatalogueItemPathResolver
@@ -72,11 +68,8 @@ import uk.nhs.datadictionary.publish.changePaper.ChangePaperPreview
 import uk.nhs.datadictionary.services.profiles.DDWorkItemProfileProviderService
 import uk.nhs.datadictionary.utils.StereotypedCatalogueItem
 
-import java.lang.reflect.Parameter
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.Paths
-import java.time.Instant
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -649,38 +642,6 @@ class NhsDataDictionaryService {
         }
     }
 
-    FhirBundle codeSystemValidationBundle(UUID versionedFolderId) {
-        NhsDataDictionary dataDictionary = buildDataDictionary(versionedFolderId)
-        String publishDate = Instant.now().toString()
-        List<FhirEntry> entries = dataDictionary.attributes.values()
-            .findAll { attribute ->
-                !attribute.isRetired() &&
-                    attribute.codes.size() > 0
-            }
-            .sort { it.name }
-            .collect {attribute ->
-                new FhirEntry( requestUrl: 'CodeSystem/$validate',
-                               resource: FhirCodeSystem.fromDDAttribute(attribute, "1.0.0", publishDate))
-            }
-
-        return new FhirBundle(type: "transaction", entries: entries)
-    }
-
-    FhirBundle valueSetValidationBundle(UUID versionedFolderId) {
-        NhsDataDictionary dataDictionary = buildDataDictionary(versionedFolderId)
-        String publishDate = Instant.now().toString()
-        List<FhirEntry> entries = dataDictionary.elements.values()
-            .findAll { element ->
-                !element.isRetired() &&
-                    element.codes.size() > 0
-            }
-            .sort { it.name }
-            .collect { element ->
-                new FhirEntry( requestUrl: 'ValueSet/$validate',
-                               resource: FhirValueSet.fromDDElement(element, "1.0.0", publishDate))
-            }
-        return new FhirBundle(type: "transaction", entries: entries)
-    }
 
     String iso11179(UUID versionedFolderId) {
         Folder thisDictionary = versionedFolderService.get(versionedFolderId)
@@ -886,18 +847,24 @@ class NhsDataDictionaryService {
         return ditaTestDir.toPath()
     }
 
-    Map<String, String> previewPath(UUID dictionaryId, String pathParam) {
+    List<Map<String, String>> previewPath(UUID dictionaryId, List<String> pathParams) {
         // Implementation for previewing a path
         Folder f = folderRepository.findById(dictionaryId)
-        String completePath = "vf:" + f.label + "|" + pathParam
-        org.maurodata.domain.model.Path path = new org.maurodata.domain.model.Path(completePath)
-        String stereotype = DataDictionaryComponentService.getStereotypeByPath(pathParam.split('\\|'))
-        AdministeredItem retrievedItem = pathRepository.findResourcesByPathFromRootResource(new Folder(id: dictionaryId), path)
+        List<Map<String, String>> result = []
 
-        return [
-            'path': "/preview/${dictionaryId.toString()}/${stereotype}/${retrievedItem.id.toString()}".toString(),
-            'stereotype': stereotype
-        ]
+        for(String pathParam : pathParams) {
+            String completePath = "vf:" + f.label + "|" + pathParam
+            org.maurodata.domain.model.Path path = new org.maurodata.domain.model.Path(completePath)
+            String stereotype = DataDictionaryComponentService.getStereotypeByPath(pathParam.split('\\|'))
+            AdministeredItem retrievedItem = pathRepository.findResourcesByPathFromRootResource(new Folder(id: dictionaryId), path)
+            result.add([
+                'originalPath': pathParam,
+                'path': "/preview/${dictionaryId.toString()}/${stereotype}/${retrievedItem.id.toString()}".toString(),
+                'stereotype': stereotype
+            ])
+        }
+
+        return result
     }
 
 }
