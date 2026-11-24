@@ -115,6 +115,9 @@ class NhsDataDictionaryNov2021Spec extends Specification {
     @Inject
     NhsDataDictionaryController nhsDataDictionaryController
 
+    @Inject
+    WebsiteUtility websiteUtility
+
     //    @Shared
 //    DataDictionaryImportParameters dataDictionaryImportParameters
 
@@ -157,7 +160,12 @@ class NhsDataDictionaryNov2021Spec extends Specification {
         assertEquals nhsDataDictionary.supportingInformation.size(), 152
         assertEquals nhsDataDictionary.dataSetConstraints.size(), 33
 
-        WebsiteUtility.generateWebsite(nhsDataDictionary, dataDictionaryImportParameters)
+        when:
+        byte[] website = websiteUtility.generateWebsite(nhsDataDictionary, dataDictionaryImportParameters, false)
+        System.err.println(website.length)
+
+        then:
+        website.length > 100000
     }
 
     void 'I01 : test xml ingest and save of November 2021'() {

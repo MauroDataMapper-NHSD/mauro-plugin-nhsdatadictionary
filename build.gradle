@@ -12,6 +12,14 @@ version = '0.0.1-SNAPSHOT'
 repositories {
     mavenLocal()
     mavenCentral()
+    maven { url "https://mauro-repository.com/libs-snapshot-local" }
+    maven { url "https://mauro-repository.com/libs-release-local" }
+
+    // For DaisyDiff
+    // maven {url "https://packages.atlassian.com/mvn/maven-atlassian-external"}
+    // For org.cyberneko:html
+    maven {url "https://repository.ow2.org/nexus/content/repositories/public/"}
+
     //maven {url 'https://mauro-repository.com/libs-release-local'}
 
 }
@@ -54,7 +62,7 @@ dependencies {
     implementation('commons-io:commons-io:2.20.0')
     implementation('org.apache.commons:commons-lang3:3.18.0')
 
-    implementation("org.maurodata:dita-groovy-dsl-base:2.0.1-SNAPSHOT")
+    implementation("org.maurodata:dita-groovy-dsl:2.0.1-SNAPSHOT")
 
     implementation("org.maurodata:iso11179-domain:2.0.0-SNAPSHOT") {
         exclude group: "com.sun.xml.bind", module: "jaxb-impl"
@@ -66,6 +74,15 @@ dependencies {
     //implementation group: 'org.outerj.daisy', name: 'daisydiff', version: '1.3.3-atlassian-hosted'
     // Source: https://mvnrepository.com/artifact/org.eclipse.compare.core/source
     implementation 'org.eclipse.platform:org.eclipse.compare.core:3.8.800'
+
+    // For reading dataset TOS files
+    implementation 'org.apache.poi:poi-ooxml:5.4.1'
+
+
+    // For FHIR terminology exports
+    implementation 'ca.uhn.hapi.fhir:hapi-fhir-base:8.8.0'
+    //implementation 'ca.uhn.hapi.fhir:hapi-fhir-structures-dstu2:9.0.0'
+    implementation 'ca.uhn.hapi.fhir:hapi-fhir-structures-r4:8.8.0'
 
 
     implementation 'net.sourceforge.nekohtml:nekohtml:1.9.22'
@@ -123,6 +140,8 @@ dependencies {
     testImplementation('com.fasterxml.uuid:java-uuid-generator:5.1.0')
 
     testImplementation("io.micronaut.sql:micronaut-jdbc-hikari")
+
+    testImplementation('jakarta.servlet:jakarta.servlet-api:6.1.0')
 }
 
 
@@ -136,6 +155,7 @@ micronaut {
 }
 
 shadowJar {
+    zip64 true
     dependencies {
         exclude(dependency("org.apache.groovy:groovy-xml"))
     }

@@ -17,6 +17,7 @@
  */
 package uk.nhs.datadictionary.controllers
 
+import ca.uhn.fhir.context.FhirContext
 import com.fasterxml.jackson.databind.ObjectMapper
 import groovy.transform.CompileStatic
 import groovy.util.logging.Slf4j
@@ -27,14 +28,28 @@ import io.micronaut.http.HttpStatus
 import io.micronaut.http.MediaType
 import io.micronaut.http.annotation.Controller
 import io.micronaut.http.annotation.Get
+import io.micronaut.http.annotation.Part
+import io.micronaut.http.annotation.PathVariable
+import io.micronaut.http.annotation.Post
 import io.micronaut.http.annotation.QueryValue
 import io.micronaut.http.exceptions.HttpStatusException
+import io.micronaut.http.multipart.CompletedFileUpload
 import io.micronaut.http.server.types.files.StreamedFile
+import io.micronaut.scheduling.TaskExecutors
+import io.micronaut.scheduling.annotation.ExecuteOn
 import io.micronaut.security.annotation.Secured
 import io.micronaut.security.rules.SecurityRule
 import jakarta.inject.Inject
-import org.apache.commons.lang3.StringUtils
+import org.apache.poi.ss.usermodel.Cell
+import org.apache.poi.ss.usermodel.Workbook
+import org.apache.poi.ss.usermodel.WorkbookFactory
+import org.hl7.fhir.r4.model.Bundle
+import org.hl7.fhir.r4.model.CodeSystem
+import org.hl7.fhir.r4.model.Enumerations
+import org.hl7.fhir.r4.model.ValueSet
+import org.hl7.fhir.r4.model.codesystems.PublicationStatus
 import org.maurodata.ErrorHandler
+import org.maurodata.domain.datamodel.DataElement
 import org.maurodata.domain.folder.Folder
 import org.maurodata.domain.model.Model
 import org.maurodata.domain.security.Role
@@ -42,6 +57,8 @@ import org.maurodata.persistence.cache.AdministeredItemCacheableRepository
 import org.maurodata.persistence.folder.FolderRepository
 import org.maurodata.persistence.service.RepositoryService
 import org.maurodata.plugin.exporter.ModelExporterPlugin
+import org.maurodata.plugin.importer.FileImportParameters
+import org.maurodata.plugin.importer.FileParameter
 import org.maurodata.security.AccessControlService
 import org.maurodata.service.plugin.PluginService
 import org.maurodata.util.exporter.ExporterUtils
@@ -58,6 +75,8 @@ import uk.nhs.datadictionary.NhsDDSupportingInformation
 import uk.nhs.datadictionary.NhsDataDictionary
 import uk.nhs.datadictionary.NhsDataDictionaryWebsiteExporter
 import uk.nhs.datadictionary.api.NhsDataDictionaryApi
+import uk.nhs.datadictionary.fhir.FhirService
+import uk.nhs.datadictionary.importer.DataSetTOSImporter
 import uk.nhs.datadictionary.publish.changePaper.ChangePaperPreview
 import uk.nhs.datadictionary.services.AttributeService
 import uk.nhs.datadictionary.services.BusinessDefinitionService
@@ -102,6 +121,13 @@ class NhsDataDictionaryController implements NhsDataDictionaryApi {
     @Inject
     AccessControlService accessControlService
 
+    @Inject
+    DataSetTOSImporter dataSetTOSImporter
+
+    @Inject
+    FhirService fhirService
+
+    final FhirContext fhirContext = FhirContext.forR4()
 
     @Get('/api/nhsdd/branches')
     List<Folder> branches() {
@@ -111,7 +137,7 @@ class NhsDataDictionaryController implements NhsDataDictionaryApi {
     }
 
     @Get('/api/nhsdd/{dictionaryId}/previewPath{?path}')
-    Map<String, String> previewPath(UUID dictionaryId, @Nullable @QueryValue String path) {
+    List<Map<String, String>> previewPath(UUID dictionaryId, @Nullable @QueryValue List<String> path) {
         checkAccessRights(dictionaryId)
         nhsDataDictionaryService.previewPath(dictionaryId, path)
     }
@@ -364,6 +390,7 @@ class NhsDataDictionaryController implements NhsDataDictionaryApi {
     }
 
     @Get('/api/nhsdd/{dictionaryId}/publish/website')
+    @ExecuteOn(TaskExecutors.BLOCKING)
     HttpResponse<StreamedFile> generateWebsite(UUID dictionaryId) {
         checkAccessRights(dictionaryId)
         Folder folder = folderRepository.loadWithContent(dictionaryId)
@@ -395,11 +422,10 @@ class NhsDataDictionaryController implements NhsDataDictionaryApi {
         NhsDataDictionary dataDictionary = nhsDataDictionaryService.buildDataDictionary(dictionaryId)
 
         dataDictionary.allComponents.each {
-            if(it.catalogueItem.description && it.catalogueItem.description.contains('<a href="https://datadictionary.nhs.view/healthcare_operational_data_flows__acute__data_set_introduction.html">')) {
+            if(it.catalogueItem.description && it.catalogueItem.description.contains('<a href="https://datadictionary.nhs.uk/data_sets/supporting_data_sets/overviews/hodf_data_set_overview/healthcare_operational_data_flows__acute__data_set_introduction.html">')) {
                 System.err.println("${it.stereotype} - ${it.name}")
                 it.catalogueItem.description =
-                    it.catalogueItem.description.replace('<a href="https://datadictionary.nhs.' +
-                                                         'uk/data_sets/supporting_data_sets/overviews/hodf_data_set_overview/healthcare_operational_data_flows__acute__data_set_introduction.html">',
+                    it.catalogueItem.description.replace('<a href="https://datadictionary.nhs.uk/data_sets/supporting_data_sets/overviews/hodf_data_set_overview/healthcare_operational_data_flows__acute__data_set_introduction.html">',
                                                          '<a href="fo:Data Sets|fo:Supporting Data Sets|fo:HODF Data Set">')
                     repositoryService.getAdministeredItemRepository(it.catalogueItem.domainType).update(it.catalogueItem)
             }
@@ -407,55 +433,23 @@ class NhsDataDictionaryController implements NhsDataDictionaryApi {
         return HttpResponse.ok(Boolean.TRUE)
     }
 
-    @Get('/api/nhsdd/{dictionaryId}/forwardingConfig/datasets')
-    HttpResponse<String> forwardingConfigDataSets(UUID dictionaryId) {
+
+    @Post(
+        uri = "api/nhsdd/{dictionaryId}/preview/dataSets/",
+        consumes = MediaType.MULTIPART_FORM_DATA
+    )
+    NhsDDDataSet upload(UUID dictionaryId, UUID folderId, @Part("file") CompletedFileUpload file) {
         checkAccessRights(dictionaryId)
-        NhsDataDictionary dataDictionary = nhsDataDictionaryService.buildDataDictionary(dictionaryId)
-
-        StringBuffer response = new StringBuffer("")
-
-        dataDictionary.dataSets.values().each {dataSet ->
-            String path = "data_sets/" + StringUtils.join(dataSet.getDitaFolderPath(), "/").toLowerCase()
-            String oldLocation = path + "/" + dataSet.getDitaKey() + ".html"
-            String newLocation = path +  "/" + dataSet.getNameWithoutNonAlphaNumerics().toLowerCase() + ".html"
-            response.append("location = $oldLocation {\n" +
-                            "  return 301 $newLocation;\n" +
-                            "}\n\n")
-        }
-
-        return HttpResponse.ok(response.toString())
-    }
-
-    @Get('/api/nhsdd/{dictionaryId}/forwardingConfig/characters')
-    HttpResponse<String> forwardingConfigCharacters(UUID dictionaryId) {
-        checkAccessRights(dictionaryId)
-        NhsDataDictionary dataDictionary = nhsDataDictionaryService.buildDataDictionary(dictionaryId)
-
-        StringBuffer response = new StringBuffer("")
-
-        dataDictionary.allComponents.each {component ->
-            String oldFileName = component.name.toLowerCase()
-            [" ", "'", "/", "(", ")", ",", "+", ":", "%20", "%2515", "%2506", "%2507", "%2508", "%e2", "%80", "%93", "%15", "&apos;"].each {
-                oldFileName = oldFileName.replace(it, "_")
-            }
-            oldFileName += ".html"
-            if(oldFileName.contains("__")) {
-                oldFileName = oldFileName.replace("__", "_")
-                if(oldFileName.contains("_.html")) {
-                    oldFileName = oldFileName.replace("_.html", ".html")
-                }
-            }
-            if(oldFileName.contains("dm_d")) {
-                oldFileName = oldFileName.replace("dm_d", "dmd")
-            }
-
-            String newFileName = component.getNameWithoutNonAlphaNumerics().toLowerCase() + ".html"
-            if(newFileName != oldFileName) {
-                response.append("${component.stereotype} : ${component.name} (${component.isRetired()?"Retired":"Active"})\n")
-            }
-        }
-
-        return HttpResponse.ok(response.toString())
+        dataSetTOSImporter.importDomain(
+            new FileImportParameters(
+                importFile: new FileParameter(
+                    file.name,
+                    file.contentType.toString(),
+                    file.inputStream
+                )
+            )
+        )
+        return null
     }
 
 
@@ -466,18 +460,75 @@ class NhsDataDictionaryController implements NhsDataDictionaryApi {
     }
 
 
-    /*
-        @Transactional
-        def newVersion() {
-            log.debug("Creating a new version...")
-            CatalogueUser currentUser = getCurrentUser()
-            long startTime = System.currentTimeMillis()
-            UUID versionedFolderId = UUID.fromString(params.versionedFolderId)
-            UUID newVersionedFolderId = nhsDataDictionaryService.newVersion(currentUser, versionedFolderId)
-            log.debug(Utils.timeTaken(startTime))
-            respond([newVersionedFolderId.toString()])
-        }
-    */
+    @Get('/api/nhsdd/{dictionaryId}/publish/codeSystems')
+    @ExecuteOn(TaskExecutors.BLOCKING)
+    HttpResponse<String> generateCodeSystems(UUID dictionaryId) {
+        checkAccessRights(dictionaryId)
+        NhsDataDictionary nhsDataDictionary = nhsDataDictionaryService.buildDataDictionary(dictionaryId)
+
+        Set<NhsDDAttribute> attributes = nhsDataDictionary.getAttributes().values() as Set<NhsDDAttribute>
+
+        Bundle bundle = new Bundle()
+        bundle.setType(Bundle.BundleType.COLLECTION)
+        Date date = new Date()
+        attributes
+            .findAll {it.codes.size() > 0}
+            .sort {it.name}
+            .each {attribute ->
+                bundle.addEntry().setResource(fhirService.codeSystemFromAttribute(attribute, date))
+            }
+
+        return HttpResponse.ok(
+            fhirContext.newJsonParser()
+                .setPrettyPrint(true)
+                .encodeResourceToString(bundle)
+        ).contentType(
+            MediaType.of("application/fhir+json")
+        )
+    }
+
+    @Get('/api/nhsdd/{dictionaryId}/publish/valueSets')
+    @ExecuteOn(TaskExecutors.BLOCKING)
+    HttpResponse<String> generateValueSets(UUID dictionaryId) {
+        checkAccessRights(dictionaryId)
+        NhsDataDictionary nhsDataDictionary = nhsDataDictionaryService.buildDataDictionary(dictionaryId)
+
+        Set<NhsDDElement> elements = nhsDataDictionary.getElements().values() as Set<NhsDDElement>
+
+        Bundle bundle = new Bundle()
+        bundle.setType(Bundle.BundleType.SEARCHSET)
+        Date date = new Date()
+        elements
+            .findAll {it.codes.size() > 0}
+            .sort {it.name}
+            .each {element ->
+
+                bundle.addEntry().setResource(fhirService.valueSetFromElement(element, date))
+            }
+
+
+        return HttpResponse.ok(
+            fhirContext.newJsonParser()
+                .setPrettyPrint(true)
+                .encodeResourceToString(bundle)
+        ).contentType(
+            MediaType.of("application/fhir+json")
+        )
+    }
+
+
+        /*
+            @Transactional
+            def newVersion() {
+                log.debug("Creating a new version...")
+                CatalogueUser currentUser = getCurrentUser()
+                long startTime = System.currentTimeMillis()
+                UUID versionedFolderId = UUID.fromString(params.versionedFolderId)
+                UUID newVersionedFolderId = nhsDataDictionaryService.newVersion(currentUser, versionedFolderId)
+                log.debug(Utils.timeTaken(startTime))
+                respond([newVersionedFolderId.toString()])
+            }
+        */
 /*
     def previewChangePaper() {
         UUID versionedFolderId = UUID.fromString(params.versionedFolderId)
