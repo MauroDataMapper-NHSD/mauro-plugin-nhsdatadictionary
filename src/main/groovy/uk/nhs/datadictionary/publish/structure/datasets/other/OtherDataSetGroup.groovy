@@ -109,7 +109,7 @@ class OtherDataSetGroup implements
         boolean anyRowChanges = diffRows.any { it.diffStatus != DiffStatus.NONE }
         if (!diffHeader && !anyRowChanges) {
             // No differences found
-            null
+            return null
         }
 
         new OtherDataSetGroup(diffRows, diffHeader ?: this.header)

@@ -17,7 +17,6 @@
  */
 package uk.nhs.digital.maurodatamapper.datadictionary.publish.structure
 
-import io.micronaut.context.annotation.Property
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
 import org.maurodata.dita.elements.langref.base.Topic
@@ -36,11 +35,7 @@ import uk.nhs.datadictionary.publish.structure.DictionaryItem
 import uk.nhs.datadictionary.publish.structure.datasets.DataSetSection
 import uk.nhs.datadictionary.services.NhsDataDictionaryService
 
-@MicronautTest(startApplication = true, environments = ['secured'])
-@Property(name = "datasources.default.driver-class-name",
-    value = "org.testcontainers.jdbc.ContainerDatabaseDriver")
-@Property(name = "datasources.default.url",
-    value = "jdbc:tc:postgresql:16-alpine:///db")
+@MicronautTest(startApplication = true)
 class NhsOtherDataSetStructureSpec extends DataDictionaryComponentStructureSpec<NhsDDDataSet> {
     @Inject
     NhsDataDictionaryService dataDictionaryService

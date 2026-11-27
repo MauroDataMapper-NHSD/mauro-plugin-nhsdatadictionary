@@ -191,3 +191,60 @@ test {
     //jvmArgs '-XX:MaxPermSize=256m' // mem argument for the test JVM
     dependsOn(':jar')
 }
+
+def testDataDir = layout.buildDirectory.dir('test-data')
+
+def s3TestDataLocation =
+    's3://data-dictionary-ci-assets/'
+
+def awsExecutable = providers.gradleProperty('awsExecutable')
+    .orElse('/usr/local/bin/aws')
+
+
+tasks.register('downloadIntegrationTestData', Exec) {
+    inputs.property('s3Location', s3TestDataLocation)
+    outputs.dir(testDataDir)
+
+    doFirst {
+        delete testDataDir
+        testDataDir.get().asFile.mkdirs()
+
+        commandLine awsExecutable.get(), 's3', 'sync',
+                    s3TestDataLocation,
+                    testDataDir.get().asFile.absolutePath
+    }
+}
+
+tasks.register('integrationTest', Test) {
+    description = 'Runs integration tests'
+    group = 'verification'
+
+    testClassesDirs = sourceSets.integrationTest.output.classesDirs
+    classpath = sourceSets.integrationTest.runtimeClasspath
+
+    dependsOn tasks.named('integrationTestClasses')
+    dependsOn tasks.named('downloadIntegrationTestData')
+
+    systemProperty 'test.data.dir',
+                   testDataDir.get().asFile.absolutePath
+
+    inputs.dir(testDataDir)
+
+    useJUnitPlatform()
+
+    shouldRunAfter tasks.named('test')
+}
+
+sourceSets {
+    integrationTest {
+        groovy.srcDir 'src/integrationTest/groovy'
+
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+configurations {
+    integrationTestImplementation.extendsFrom testImplementation
+    integrationTestRuntimeOnly.extendsFrom testRuntimeOnly
+}

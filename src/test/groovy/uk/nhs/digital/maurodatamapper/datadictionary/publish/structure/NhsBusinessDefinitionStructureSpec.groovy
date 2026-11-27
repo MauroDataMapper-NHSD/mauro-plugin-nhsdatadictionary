@@ -17,10 +17,8 @@
  */
 package uk.nhs.digital.maurodatamapper.datadictionary.publish.structure
 
-import io.micronaut.context.annotation.Property
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
-import jakarta.inject.Singleton
 import org.maurodata.dita.elements.langref.base.Topic
 import org.maurodata.domain.datamodel.DataClass
 import org.maurodata.domain.datamodel.DataElement
@@ -30,19 +28,13 @@ import uk.nhs.datadictionary.NhsDDBusinessDefinition
 import uk.nhs.datadictionary.NhsDDChangeLog
 import uk.nhs.datadictionary.NhsDDClass
 import uk.nhs.datadictionary.NhsDDElement
-import uk.nhs.datadictionary.NhsDataDictionary
 import uk.nhs.datadictionary.publish.structure.AliasesSection
-import uk.nhs.datadictionary.publish.structure.ChangeLogSection
 import uk.nhs.datadictionary.publish.structure.DescriptionSection
 import uk.nhs.datadictionary.publish.structure.DictionaryItem
 import uk.nhs.datadictionary.publish.structure.WhereUsedSection
 import uk.nhs.datadictionary.services.NhsDataDictionaryService
 
-@MicronautTest(startApplication = true, environments = ['secured'])
-@Property(name = "datasources.default.driver-class-name",
-    value = "org.testcontainers.jdbc.ContainerDatabaseDriver")
-@Property(name = "datasources.default.url",
-    value = "jdbc:tc:postgresql:16-alpine:///db")
+@MicronautTest(startApplication = true)
 class NhsBusinessDefinitionStructureSpec extends DataDictionaryComponentStructureSpec<NhsDDBusinessDefinition> {
 
     @Inject
