@@ -17,9 +17,6 @@
  */
 package uk.nhs.digital.maurodatamapper.datadictionary
 
-import io.micronaut.context.annotation.Property
-import io.micronaut.test.extensions.spock.annotation.MicronautTest
-import jakarta.inject.Singleton
 import org.maurodata.domain.datamodel.DataClass
 import org.maurodata.domain.datamodel.DataElement
 import org.maurodata.domain.datamodel.DataModel
@@ -36,11 +33,6 @@ import uk.nhs.datadictionary.NhsDDElement
 import uk.nhs.datadictionary.NhsDDSupportingInformation
 import uk.nhs.datadictionary.NhsDataDictionary
 
-@MicronautTest(startApplication = true, environments = ['secured'])
-@Property(name = "datasources.default.driver-class-name",
-    value = "org.testcontainers.jdbc.ContainerDatabaseDriver")
-@Property(name = "datasources.default.url",
-    value = "jdbc:tc:postgresql:16-alpine:///db")
 class NhsDataDictionarySpec extends Specification {
     void "should process links from xml for classes and attributes"() {
         given: "the dictionary contains components with definitions containing links"

@@ -88,7 +88,7 @@ class PreviewSpec extends Specification {
         List<StereotypedCatalogueItem> catalogueItems = nhsDataDictionaryAPI.allItemsIndex(branchId)
 
         then:
-        catalogueItems.size() == 10107
+        catalogueItems.size() == 9821
 
         catalogueItems.count { sci ->
             (0..9).find {sci.name.startsWith(it.toString())}

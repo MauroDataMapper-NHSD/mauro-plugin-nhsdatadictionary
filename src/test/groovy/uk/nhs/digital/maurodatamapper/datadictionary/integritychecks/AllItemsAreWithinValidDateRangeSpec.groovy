@@ -17,9 +17,7 @@
  */
 package uk.nhs.digital.maurodatamapper.datadictionary.integritychecks
 
-import io.micronaut.context.annotation.Property
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
-import jakarta.inject.Singleton
 import org.maurodata.domain.datamodel.DataElement
 import spock.lang.Specification
 import uk.nhs.datadictionary.NhsDDAttribute
@@ -27,11 +25,7 @@ import uk.nhs.datadictionary.integritychecks.AllItemsAreWithinValidDateRange
 
 import java.time.LocalDate
 
-@MicronautTest(startApplication = true, environments = ['secured'])
-@Property(name = "datasources.default.driver-class-name",
-    value = "org.testcontainers.jdbc.ContainerDatabaseDriver")
-@Property(name = "datasources.default.url",
-    value = "jdbc:tc:postgresql:16-alpine:///db")
+@MicronautTest(startApplication = true)
 class AllItemsAreWithinValidDateRangeSpec extends Specification {
 
     LocalDate testDateNow = LocalDate.of(2024, 12, 31)

@@ -18,6 +18,13 @@ micronaut:
             max-content-length: 20000000
     security:
         enabled: false
+    caches:
+        items-cache:
+            initial-capacity: 10000
+            maximum-weight: 1_000_000_000
+            expire-after-write: 1h
+            record-stats: true
+
 datasources:
     default:
         driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
@@ -30,3 +37,24 @@ data-dictionary:
         branch: master
         config:
             token:
+
+javamail:
+    authentication:
+        username: $$username$$ # Replace me!
+        password: $$password$$ # Replace me!
+    properties:
+        mail:
+            smtp:
+                port: 587 # Replace me!
+                auth: true
+                starttls:
+                    enable: true
+                host: $$host$$ # Replace me!
+
+mauro:
+    plugins:
+        autoregister: false
+    federation:
+        subscribed-catalogues.max: 50
+    audit:
+        scope: ALL

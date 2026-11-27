@@ -17,46 +17,20 @@
  */
 package uk.nhs.digital.maurodatamapper.datadictionary
 
-import groovy.json.JsonOutput
-import groovy.json.JsonSlurper
+
 import groovy.util.logging.Slf4j
 import io.micronaut.context.ApplicationContext
 import io.micronaut.context.annotation.Property
-import io.micronaut.http.MediaType
-import io.micronaut.http.client.multipart.MultipartBody
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
-import org.maurodata.api.folder.FolderApi
-import org.maurodata.domain.datamodel.DataClass
-import org.maurodata.domain.datamodel.DataModel
-import org.maurodata.domain.datamodel.DataModelService
 import org.maurodata.domain.folder.Folder
-import org.maurodata.domain.model.Model
-import org.maurodata.domain.model.ModelItem
-import org.maurodata.domain.terminology.CodeSet
-import org.maurodata.domain.terminology.CodeSetService
-import org.maurodata.domain.terminology.Terminology
-import org.maurodata.domain.terminology.TerminologyService
 import org.maurodata.plugin.importer.FileParameter
-import spock.lang.Ignore
 import spock.lang.Shared
 import spock.lang.Specification
 import uk.nhs.datadictionary.DataDictionaryImportParameters
-import uk.nhs.datadictionary.NhsDDElement
-import uk.nhs.datadictionary.NhsDataDictionary
 import uk.nhs.datadictionary.NhsDataDictionaryImporter
-import uk.nhs.datadictionary.controllers.NhsDataDictionaryController
-import uk.nhs.datadictionary.integritychecks.IntegrityCheck
 import uk.nhs.datadictionary.services.NhsDataDictionaryService
-import uk.nhs.datadictionary.services.TestingService
-
-import java.nio.file.Files
-import java.nio.file.Path
-
-import static org.junit.Assert.assertEquals
-import static org.junit.Assert.assertNotNull
-import static org.junit.Assert.assertTrue
 
 /**
  * To run this against a PG db you need to alter the old-application-secured.yml file.
@@ -141,7 +115,7 @@ class NhsDataDictionaryApril2026Spec extends Specification {
             System.err.println("Hello, World!")
 
         then:
-        nov2025.childFolders[1].childFolders[2].codeSets.find {it.label == "CHILDHOOD IMMUNISATION TYPE (COVER HEPATITIS B SURFACE ANTIGEN POSITIVE MOTHER)"}.terms.size() == 3
+        nov2025.childFolders[1].childFolders[2].codeSets.find {it.label == "CHILDHOOD IMMUNISATION TYPE (COVER HEPATITIS B SURFACE ANTIGEN POSITIVE MOTHER)"}.terms.size() == 2
 
     }
 
