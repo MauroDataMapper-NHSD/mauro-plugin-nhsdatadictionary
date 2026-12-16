@@ -41,24 +41,37 @@ class OtherDataSetGroup implements
     DiffHierarchyAware {
     final List<OtherDataSetRow> rows
     final OtherDataSetHeader header
+    private final String sourceClassPath
 
     final DiffStatus diffStatus
 
     OtherDataSetGroup(List<OtherDataSetRow> rows, OtherDataSetHeader header) {
-        this(rows, header, DiffStatus.NONE)
+        this(rows, header, null, DiffStatus.NONE)
     }
 
     OtherDataSetGroup(List<OtherDataSetRow> rows, OtherDataSetHeader header, DiffStatus diffStatus) {
+        this(rows, header, null, diffStatus)
+    }
+
+    OtherDataSetGroup(List<OtherDataSetRow> rows, OtherDataSetHeader header, String sourceClassPath) {
+        this(rows, header, sourceClassPath, DiffStatus.NONE)
+    }
+
+    OtherDataSetGroup(
+        List<OtherDataSetRow> rows,
+        OtherDataSetHeader header,
+        String sourceClassPath,
+        DiffStatus diffStatus) {
         this.rows = rows
         this.header = header
+        this.sourceClassPath = sourceClassPath
         this.diffStatus = diffStatus
     }
 
     @Override
     String getDiscriminator() {
-        // Use the header as the "name" of the group, only way to identify it
-        String headerDiscriminator = this.header?.discriminator ?: "header:none"
-        "group:${headerDiscriminator}"
+        String groupIdentity = sourceClassPath ?: this.header?.discriminator ?: "header:none"
+        "group:${groupIdentity}"
     }
 
     @Override
@@ -85,7 +98,7 @@ class OtherDataSetGroup implements
             ? this.rows.collect {row -> row.cloneWithDiffStatus(diffStatus) }
             : this.rows
 
-        new OtherDataSetGroup(clonedRows, this.header, diffStatus)
+        new OtherDataSetGroup(clonedRows, this.header, this.sourceClassPath, diffStatus)
     }
 
     @Override
@@ -112,7 +125,7 @@ class OtherDataSetGroup implements
             return null
         }
 
-        new OtherDataSetGroup(diffRows, diffHeader ?: this.header)
+        new OtherDataSetGroup(diffRows, diffHeader ?: this.header, this.sourceClassPath)
     }
 
     @Override

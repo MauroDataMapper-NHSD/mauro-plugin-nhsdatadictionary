@@ -47,6 +47,7 @@ class OtherDataSetTable implements DataSetTable {
     final OtherDataSetHeader header
     final List<OtherDataSetGroup> groups
     final String groupSeparator
+    private final String sourceClassPath
 
     final DiffStatus diffStatus
 
@@ -54,7 +55,7 @@ class OtherDataSetTable implements DataSetTable {
         OtherDataSetHeader header,
         List<OtherDataSetGroup> groups,
         String groupSeparator) {
-        this(header, groups, groupSeparator, DiffStatus.NONE)
+        this(header, groups, groupSeparator, null, DiffStatus.NONE)
     }
 
     OtherDataSetTable(
@@ -62,9 +63,27 @@ class OtherDataSetTable implements DataSetTable {
         List<OtherDataSetGroup> groups,
         String groupSeparator,
         DiffStatus diffStatus) {
+        this(header, groups, groupSeparator, null, diffStatus)
+    }
+
+    OtherDataSetTable(
+        OtherDataSetHeader header,
+        List<OtherDataSetGroup> groups,
+        String groupSeparator,
+        String sourceClassPath) {
+        this(header, groups, groupSeparator, sourceClassPath, DiffStatus.NONE)
+    }
+
+    OtherDataSetTable(
+        OtherDataSetHeader header,
+        List<OtherDataSetGroup> groups,
+        String groupSeparator,
+        String sourceClassPath,
+        DiffStatus diffStatus) {
         this.header = header
         this.groups = groups
         this.groupSeparator = groupSeparator
+        this.sourceClassPath = sourceClassPath
         this.diffStatus = diffStatus
     }
 
@@ -78,8 +97,8 @@ class OtherDataSetTable implements DataSetTable {
 
     @Override
     String getDiscriminator() {
-        // Use the "name" of the table as the identifier (all we have)
-        "table:${header.discriminator}"
+        String tableIdentity = sourceClassPath ?: header.discriminator
+        "table:${tableIdentity}"
     }
 
     @Override
@@ -88,6 +107,7 @@ class OtherDataSetTable implements DataSetTable {
             this.header,
             this.groups,
             this.groupSeparator,
+            this.sourceClassPath,
             diffStatus)
     }
 
@@ -135,7 +155,7 @@ class OtherDataSetTable implements DataSetTable {
             null
         }
 
-        new OtherDataSetTable(diffHeader ?: this.header, diffGroups, this.groupSeparator)
+        new OtherDataSetTable(diffHeader ?: this.header, diffGroups, this.groupSeparator, this.sourceClassPath)
     }
 
     @Override

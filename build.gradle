@@ -184,13 +184,6 @@ publishing {
     }
 }
 
-test {
-    useJUnitPlatform()
-    minHeapSize = "1g" // initial heap size
-    maxHeapSize = "20g" // maximum heap size
-    //jvmArgs '-XX:MaxPermSize=256m' // mem argument for the test JVM
-    dependsOn(':jar')
-}
 
 def testDataDir = layout.buildDirectory.dir('test-data')
 
@@ -238,6 +231,7 @@ tasks.register('integrationTest', Test) {
 sourceSets {
     integrationTest {
         groovy.srcDir 'src/integrationTest/groovy'
+        resources.srcDir 'src/test/resources'
 
         compileClasspath += sourceSets.main.output
         runtimeClasspath += sourceSets.main.output
@@ -247,4 +241,12 @@ sourceSets {
 configurations {
     integrationTestImplementation.extendsFrom testImplementation
     integrationTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
+integrationTest {
+    useJUnitPlatform()
+    minHeapSize = "1g" // initial heap size
+    maxHeapSize = "20g" // maximum heap size
+    //jvmArgs '-XX:MaxPermSize=256m' // mem argument for the test JVM
+    dependsOn(':jar')
 }

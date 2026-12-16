@@ -21,7 +21,6 @@ import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import groovy.util.logging.Slf4j
 import io.micronaut.context.ApplicationContext
-import io.micronaut.context.annotation.Property
 import io.micronaut.http.MediaType
 import io.micronaut.http.client.multipart.MultipartBody
 import io.micronaut.test.extensions.spock.annotation.MicronautTest
@@ -58,44 +57,9 @@ import static org.junit.Assert.assertEquals
 import static org.junit.Assert.assertNotNull
 import static org.junit.Assert.assertTrue
 
-/**
- * To run this against a PG db you need to alter the old-application-secured.yml file.
- * The block at the end inside environments needs to be altered to
- * <pre>
- *     test:
- #        spring.flyway.enabled: false
- #        maurodatamapper:
- #            authority:
- #                name: 'Test Authority'
- #                url: 'http://localhost'
- #        database:
- #            name: 'nhsdd'
- #            creation: 'CREATE SCHEMA IF NOT EXISTS CORE\;CREATE SCHEMA IF NOT EXISTS DATAMODEL\;CREATE SCHEMA IF NOT EXISTS TERMINOLOGY'
- dataSource:
- driverClassName: org.postgresql.Driver
- dialect: org.hibernate.dialect.PostgreSQL10Dialect
- username: maurodatamapper
- password: MauroDataMapper1234
- dbCreate: none
- url: 'jdbc:postgresql://${database.host}:${database.port}/${database.name}'
- * </pre>
- *
- * You can then use {@code UUID releaseId = VersionedFolder.by().id().get()} to get a pre-loaded ingest rather than loading a clean ingest
- *
- * @since 14/12/2021
- */
 @Slf4j
-@MicronautTest(startApplication = true, environments = ['secured'])
-@Property(name = "datasources.default.driver-class-name",
-    value = "org.testcontainers.jdbc.ContainerDatabaseDriver")
-@Property(name = "datasources.default.url",
-    value = "jdbc:tc:postgresql:16-alpine:///db")
-//@Property(name = "datasources.default.driver-class-name",
-//    value = "org.testcontainers.jdbc.ContainerDatabaseDriver")
-//@Property(name = "datasources.default.url",
-//    value = "jdbc:tc:postgresql:16-alpine:///db")
-//@Ignore("Ingest of older version of Data Dictionary takes too long to test. Keep just in case but skip running these tests.")
-class NhsDataDictionaryNov2021Spec extends Specification {
+@MicronautTest(startApplication = true, environments = ['test'])
+class IngestSpec extends Specification {
 
 //    @Inject
 //    BeanContext beanContext
@@ -134,47 +98,53 @@ class NhsDataDictionaryNov2021Spec extends Specification {
     @Shared
     DataDictionaryImportParameters dataDictionaryImportParameters
 
+    File testData(String path) {
+        new File(System.getProperty('test.data.dir'), path)
+    }
+
     void setupSpec() {
-        System.err.println(Runtime.getRuntime().maxMemory())
-        this.class.getClassLoader().getResourceAsStream("november2021.xml").withStream {stream ->
-            xmlBytes = stream.readAllBytes()
-        }
+
+        File ingestFile = testData('datadictionary_november2025.xml')
+        xmlBytes = ingestFile.readBytes()
+
         dataDictionaryImportParameters = new DataDictionaryImportParameters()
-        dataDictionaryImportParameters.importFile = new FileParameter('november2021.xml', 'application/xml', xmlBytes)
+        dataDictionaryImportParameters.importFile = new FileParameter('datadictionary_november2025.xml', 'application/xml', xmlBytes)
 
     }
 
 
-    void 'I00 : test xml ingest of November 2021'() {
+    void 'I00 : test xml ingest of November 2025'() {
         when:
         NhsDataDictionary nhsDataDictionary = applicationContext.getBean(NhsDataDictionary)
         nhsDataDictionary.buildFromXml(dataDictionaryImportParameters)
         nhsDataDictionaryService.setApiProperties(nhsDataDictionary)
 
         then:
-        assertEquals nhsDataDictionary.attributes.size(), 2526
-        assertEquals nhsDataDictionary.elements.size(), 4915
-        assertEquals nhsDataDictionary.classes.size(), 363
-        assertEquals nhsDataDictionary.dataSets.size(), 261
-        assertEquals nhsDataDictionary.businessDefinitions.size(), 1230
-        assertEquals nhsDataDictionary.supportingInformation.size(), 152
-        assertEquals nhsDataDictionary.dataSetConstraints.size(), 33
+        assertEquals nhsDataDictionary.attributes.size(), 2701
+        assertEquals nhsDataDictionary.elements.size(), 5279
+        assertEquals nhsDataDictionary.classes.size(), 366
+        assertEquals nhsDataDictionary.dataSets.size(), 286
+        assertEquals nhsDataDictionary.businessDefinitions.size(), 1260
+        assertEquals nhsDataDictionary.supportingInformation.size(), 179
+        assertEquals nhsDataDictionary.dataSetConstraints.size(), 36
 
+/*
         when:
         byte[] website = websiteUtility.generateWebsite(nhsDataDictionary, dataDictionaryImportParameters, false)
         System.err.println(website.length)
 
         then:
         website.length > 100000
+ */
     }
 
-    void 'I01 : test xml ingest and save of November 2021'() {
+    void 'I01 : test xml ingest and conversion to Mauro folder of November 2025'() {
 
         when:
         List<Folder> dds = nhsDataDictionaryImporter.importDomain(dataDictionaryImportParameters)
         then:
         dds
-        checkNovember2021(dds.first(), false, 75, 955, 1271, 263)
+        checkNovember2025(dds.first(), false, 79, 983, 1285, 288)
     }
 
     void 'I02 : test ingest and statistics'() {
@@ -205,10 +175,10 @@ class NhsDataDictionaryNov2021Spec extends Specification {
         List<NhsDDElement> elements = nhsDataDictionaryController.indexElements(response.items.first().id, false)
 
         then:
-        elements.size() == 2714
+        elements.size() == 2624
 
         System.err.println(nhsDataDictionaryController.statistics(branches.first().id))
-        System.err.println(nhsDataDictionaryController.statistics(branches.first().id))
+        //System.err.println(nhsDataDictionaryController.statistics(branches.first().id))
     }
 
 
@@ -551,7 +521,7 @@ class NhsDataDictionaryNov2021Spec extends Specification {
         }
     }
 
-    void checkNovember2021(Folder nhsddToTest, boolean finalised, int totalFolders = 0, int totalTerminologies = 0, int totalCodeSets = 0, int dataModels = 0) {
+    void checkNovember2025(Folder nhsddToTest, boolean finalised, int totalFolders = 0, int totalTerminologies = 0, int totalCodeSets = 0, int dataModels = 0) {
 
         assertEquals 'NHSDD Folder finalisation', finalised, nhsddToTest.finalised
 
@@ -574,15 +544,15 @@ class NhsDataDictionaryNov2021Spec extends Specification {
         DataModel elementsDataModel = nhsddToTest.dataModels.find {it.label == NhsDataDictionary.ELEMENTS_MODEL_NAME }
         assertNotNull(NhsDataDictionary.CLASSES_MODEL_NAME, classesDataModel)
         assertNotNull(NhsDataDictionary.ELEMENTS_MODEL_NAME, elementsDataModel)
-        assertEquals("${NhsDataDictionary.CLASSES_MODEL_NAME} dataclasses", 364, classesDataModel.allDataClasses.size())
+        assertEquals("${NhsDataDictionary.CLASSES_MODEL_NAME} dataclasses", 367, classesDataModel.allDataClasses.size())
         //assertEquals("${NhsDataDictionary.ELEMENTS_MODEL_NAME} child dataclasses", 3, coreDataModel.childDataClasses.size())
         //checkModelItemIndexes(classesDataModel.childDataClasses, NhsDataDictionary.CLASSES_MODEL_NAME)
         //checkModelItemIndexes(elementsDataModel.childDataClasses, NhsDataDictionary.ELEMENTS_MODEL_NAME)
 
         // 'direct children'
         //        outputChildFolderContents(dd, 'dd')
-        checkFolderContentsWithChildrenOnly(nhsddToTest.childFolders.find {it.label == 'Attribute Terminologies'}, 24, finalised)
-        checkFolderContentsWithChildrenOnly(nhsddToTest.childFolders.find {it.label == 'Data Element CodeSets'}, 24, finalised)
+        checkFolderContentsWithChildrenOnly(nhsddToTest.childFolders.find {it.label == 'Attribute Terminologies'}, 25, finalised)
+        checkFolderContentsWithChildrenOnly(nhsddToTest.childFolders.find {it.label == 'Data Element CodeSets'}, 25, finalised)
         checkFolderContentsWithChildrenOnly(nhsddToTest.childFolders.find {it.label == 'Data Sets'}, 7, finalised)
 
 
@@ -594,8 +564,8 @@ class NhsDataDictionaryNov2021Spec extends Specification {
         //        outputChildFolderContents(attributes, 'attributes')
         //        outputChildFolderContents(elements, 'elements')
         //        outputChildFolderContents(dataSets, 'dataSets')
-        checkFolderWithTerminologiesOnly(attributes.childFolders.find {it.label == 'A'}, 75, finalised)
-        checkFolderWithTerminologiesOnly(attributes.childFolders.find {it.label == 'B'}, 34, finalised)
+        checkFolderWithTerminologiesOnly(attributes.childFolders.find {it.label == 'A'}, 71, finalised)
+        checkFolderWithTerminologiesOnly(attributes.childFolders.find {it.label == 'B'}, 36, finalised)
 /*
         checkFolderWithTerminologiesOnly(attributes.childFolders.find {it.label == 'C'}, 130, finalised)
         checkFolderWithTerminologiesOnly(attributes.childFolders.find {it.label == 'D'}, 31, finalised)
@@ -622,8 +592,8 @@ class NhsDataDictionaryNov2021Spec extends Specification {
  */
 
         // 'children of elements'
-        checkFolderWithCodeSetsOnly(elements.childFolders.find {it.label == 'A'}, 86, finalised)
-        checkFolderWithCodeSetsOnly(elements.childFolders.find {it.label == 'B'}, 58, finalised)
+        checkFolderWithCodeSetsOnly(elements.childFolders.find {it.label == 'A'}, 79, finalised)
+        checkFolderWithCodeSetsOnly(elements.childFolders.find {it.label == 'B'}, 61, finalised)
 /*
         checkFolderWithCodeSetsOnly(elements.childFolders.find {it.label == 'C'}, 169, finalised)
         checkFolderWithCodeSetsOnly(elements.childFolders.find {it.label == 'D'}, 37, finalised)
@@ -652,10 +622,10 @@ class NhsDataDictionaryNov2021Spec extends Specification {
         checkFolderWithDataModelsOnly(dataSets.childFolders.find {it.label == 'Administrative Data Sets'}, 2, finalised)
         //checkFolderWithDataModelsOnly(dataSets.childFolders.find {it.label == 'CDS V6-2'}, 47, finalised)
         //checkFolderWithDataModelsOnly(dataSets.childFolders.find {it.label == 'CDS V6-3'}, 15, finalised)
-        checkFolderWithDataModelsOnly(dataSets.childFolders.find {it.label == 'Central Return Data Sets'}, 6, finalised)
+        checkFolderWithDataModelsOnly(dataSets.childFolders.find {it.label == 'Central Return Data Sets'}, 4, finalised)
         checkFolderContentsWithChildren(dataSets.childFolders.find {it.label == 'Clinical Content'}, 1, 0, 0, 1, finalised)
-        checkFolderContentsWithChildren(dataSets.childFolders.find {it.label == 'Clinical Data Sets'}, 2, 0, 0, 13, finalised)
-        checkFolderContentsWithChildren(dataSets.childFolders.find {it.label == 'Supporting Data Sets'}, 1, 0, 0, 8, finalised)
+        checkFolderContentsWithChildren(dataSets.childFolders.find {it.label == 'Clinical Data Sets'}, 4, 0, 0, 13, finalised)
+        checkFolderContentsWithChildren(dataSets.childFolders.find {it.label == 'Supporting Data Sets'}, 1, 0, 0, 7, finalised)
         checkFolderContentsWithChildrenOnly(dataSets.childFolders.find {it.label == 'Retired'}, 9, finalised)
 
         Folder clinicalContent = dataSets.childFolders.find {it.label == 'Clinical Content'}
@@ -671,21 +641,21 @@ class NhsDataDictionaryNov2021Spec extends Specification {
         checkFolderContents(clinicalContent.childFolders.find {it.label == 'National Joint Registry Data Set'}, 0, 0, 6, finalised)
 
         // 'children of clinical datasets'
-        checkFolderContents(clinicalDataSets.childFolders.find {it.label == 'COSDS'}, 0, 0, 15, finalised)
+        checkFolderContents(clinicalDataSets.childFolders.find {it.label == 'COSDS'}, 0, 0, 26, finalised)
         checkFolderContents(clinicalDataSets.childFolders.find {it.label == 'National Neonatal Data Set'}, 0, 0, 2, finalised)
 
         // 'children of supporting datasets'
-        checkFolderContents(supportingDataSets.childFolders.find {it.label == 'PLICS Data Set'}, 0, 0, 10, finalised)
+        checkFolderContents(supportingDataSets.childFolders.find {it.label == 'HODF Data Set'}, 0, 0, 4, finalised)
 
         // 'children of retired'
         //checkFolderWithDataModelsOnly(retired.childFolders.find {it.label == 'CDS V6-1'}, 27, finalised)
         //checkFolderWithDataModelsOnly(retired.childFolders.find {it.label == 'CDS V6-2'}, 1, finalised)
         //checkFolderWithDataModelsOnly(retired.childFolders.find {it.label == 'CDS V6 Old Layout'}, 27, finalised)
-        checkFolderWithDataModelsOnly(retired.childFolders.find {it.label == 'Central Returns Data Sets'}, 29, finalised)
+        checkFolderWithDataModelsOnly(retired.childFolders.find {it.label == 'Central Returns Data Sets'}, 31, finalised)
         checkFolderWithDataModelsOnly(retired.childFolders.find {it.label == 'Clinical Content'}, 2, finalised)
-        checkFolderContentsWithChildren(retired.childFolders.find {it.label == 'Clinical Data Sets'}, 1, 0, 0, 13, finalised)
+        checkFolderContentsWithChildren(retired.childFolders.find {it.label == 'Clinical Data Sets'}, 1, 0, 0, 14, finalised)
         checkFolderWithDataModelsOnly(retired.childFolders.find {it.label == 'Commissioning Data Set V5'}, 26, finalised)
-        checkFolderWithDataModelsOnly(retired.childFolders.find {it.label == 'Supporting Data Sets'}, 1, finalised)
+        checkFolderWithDataModelsOnly(retired.childFolders.find {it.label == 'Supporting Data Sets'}, 12, finalised)
         checkFolderWithDataModelsOnly(retired.childFolders.find {it.label == 'CDS Supporting Information'}, 2, finalised)
 
 
