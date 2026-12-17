@@ -84,6 +84,7 @@ abstract class NhsDataDictionaryComponent <T extends AdministeredItem >  impleme
         catalogueItem.id
     }
 
+    @JsonIgnore
     boolean isCommissioningDataSetFolder() {
         return (this instanceof NhsDDDataSetFolder && this.name == "Commissioning Data Sets")
     }
@@ -96,14 +97,6 @@ abstract class NhsDataDictionaryComponent <T extends AdministeredItem >  impleme
 
     String getName() {
         catalogueItem.label
-    }
-
-    String getHtmlDescription() {
-        if(!dataDictionaryComponentService) {
-            log.error("dataDictionaryComponentService is not set for: ${getStereotype()} ${getName()}")
-            return ""
-        }
-        dataDictionaryComponentService.convertLinksInDescription(branchId, getDescription())
     }
 
     @JsonIgnore
@@ -148,7 +141,7 @@ abstract class NhsDataDictionaryComponent <T extends AdministeredItem >  impleme
         if(otherProperties["shortDescription"] && isActivePage()){
             return otherProperties["shortDescription"]
         } else {
-            return calculateShortDescription()
+            return calculateShortDescription()?:""
         }
     }
 
@@ -788,7 +781,7 @@ abstract class NhsDataDictionaryComponent <T extends AdministeredItem >  impleme
     List<Edit> getMergeEditsForChangeLog() {
         if(catalogueItem) {
             return catalogueItem.edits.findAll {
-                it.title = EditType.MERGE
+                it.title == EditType.MERGE
             }
         }
         return []

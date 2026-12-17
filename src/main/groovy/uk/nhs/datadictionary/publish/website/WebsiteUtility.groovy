@@ -18,6 +18,10 @@
 package uk.nhs.datadictionary.publish.website
 
 import groovy.util.logging.Slf4j
+import io.micronaut.scheduling.TaskExecutors
+import io.micronaut.scheduling.annotation.ExecuteOn
+import jakarta.inject.Inject
+import jakarta.inject.Singleton
 import org.maurodata.dita.DitaProject
 import org.maurodata.dita.elements.langref.base.DitaMap
 import org.maurodata.dita.elements.langref.base.Topic
@@ -30,28 +34,33 @@ import uk.nhs.datadictionary.NhsDDDataSet
 import uk.nhs.datadictionary.NhsDDDataSetFolder
 import uk.nhs.datadictionary.NhsDataDictionary
 import uk.nhs.datadictionary.NhsDataDictionaryComponent
+import uk.nhs.datadictionary.github.client.GitHubRepositoryService
 
 import java.nio.file.Path
 
 @Slf4j
+@Singleton
 class WebsiteUtility {
+
+    @Inject
+    GitHubRepositoryService gitHubRepositoryService
 
     static final String TO_BE_OVERRIDDEN_TEXT = "This text should be overridden by custom text stored in a GitHub library"
 
-    static byte[] generateWebsite(NhsDataDictionary dataDictionary, DataDictionaryImportParameters parameters) {
+    @ExecuteOn(TaskExecutors.BLOCKING)
+    byte[] generateWebsite(NhsDataDictionary dataDictionary, DataDictionaryImportParameters parameters, boolean includeStaticContent = true) {
         DitaProject ditaProject = new DitaProject("NHS Data Model and Dictionary", "nhs_data_dictionary")
         ditaProject.useTopicsFolder = false
 
+        List<NhsDataDictionaryComponent> allComponents = dataDictionary.getAllComponents().sort {it.ditaKey}
 
-        dataDictionary.getAllComponents().
-            sort { it.ditaKey }.
-            each { component ->
+        for(component in allComponents) {
             component.dataDictionary = dataDictionary
             ditaProject.addExternalKey(component.getDitaKey(), component.otherProperties["ddUrl"])
             dataDictionary.pathLookup[component.getMauroPath()] = component
         }
 
-        dataDictionary.getAllComponents().each { component ->
+        for(component in allComponents) {
             if(!component.isCommissioningDataSetFolder()) {
                 component.calculateWhereUsed()
             }
@@ -76,18 +85,23 @@ class WebsiteUtility {
         generateIndexTopics(dataDictionary, ditaProject, parameters)
         generateAllItemsIndex(dataDictionary, ditaProject, parameters)
 
-        dataDictionary.allComponents.
-            sort {it.name }.
-            each {component ->
-                if(!(component instanceof NhsDDDataSet || component instanceof  NhsDDDataSetFolder)) {
-                    if (parameters.isPublishableComponent(component)) {
-                        String path = "${component.getPluralStereotypeForWebsite()}"
+        for(component in allComponents) {
+            if(!(component instanceof NhsDDDataSet || component instanceof  NhsDDDataSetFolder)) {
+                if (parameters.isPublishableComponent(component)) {
+                    String path = "${component.getPluralStereotypeForWebsite()}"
                         ditaProject.registerTopic(path, component.generateTopic(), component.getNameWithoutNonAlphaNumerics().toLowerCase())
                     }
                 }
             }
+        log.info("Getting static content (includeStaticContent={}, thread={})",
+            includeStaticContent, Thread.currentThread().name)
+        Map<String, ByteArrayOutputStream> staticContentMap = [:]
+        if(includeStaticContent) {
+            staticContentMap = gitHubRepositoryService.download()
+        }
 
-        Map<String, ByteArrayOutputStream> staticContentMap = GitHubStaticContentHelperService.getGithubDirAsMap()
+        log.info("Got static content ({} files)", staticContentMap.size())
+        //Map<String, ByteArrayOutputStream> staticContentMap = [:] //GitHubStaticContentHelperService.getGithubDirAsMap()
         ByteArrayOutputStream zipContents = ditaProject.writeToZip(staticContentMap)
 
 

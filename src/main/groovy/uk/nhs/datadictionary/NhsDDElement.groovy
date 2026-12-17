@@ -57,7 +57,7 @@ class NhsDDElement extends NhsDataDictionaryComponent <DataElement> {
 
     @Override
     String getStereotypeForPreview() {
-        "element"
+        NhsDataDictionary.ELEMENT_STEREOTYPE_FOR_PREVIEW
     }
 
 
@@ -529,6 +529,9 @@ class NhsDDElement extends NhsDataDictionaryComponent <DataElement> {
         }
         if(catalogueItem.dataType.dataTypeKind == DataType.DataTypeKind.MODEL_TYPE) {
             if (dataDictionary && dataDictionary.elementCodeSetCodes.size() > 0) {
+                if(!catalogueItem.dataType.modelResourceId) {
+                    System.err.println("null modelResourceId!")
+                }
                 codes = dataDictionary.elementCodeSetCodes[catalogueItem.dataType.modelResourceId]
                 codes.each {it.usedByElements.add(this)}
             } else {

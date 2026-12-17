@@ -47,6 +47,7 @@ class NhsDDDataSetClass implements NhsDDDataSetComponent {
 
     String name
     String description
+    private String sourceClassPath
 
     UUID branchId
     String mandation
@@ -82,6 +83,7 @@ class NhsDDDataSetClass implements NhsDDDataSetComponent {
     NhsDDDataSetClass(DataClass dataClass) {
         this.name = trimTrailingDigitsAndSpaces(dataClass.label)
         this.description = dataClass.description
+        this.sourceClassPath = getSourceClassPath(dataClass)
 
     }
 
@@ -181,17 +183,30 @@ class NhsDDDataSetClass implements NhsDDDataSetComponent {
         List<OtherDataSetGroup> groups = buildOtherDataSetGroups()
 
         // If this table class is a choice, then add an "Or" separator between groups
-        new OtherDataSetTable(header, groups, isChoice ? "Or" : "")
+        new OtherDataSetTable(header, groups, isChoice ? "Or" : "", sourceClassPath)
     }
 
-    List<OtherDataSetGroup> buildOtherDataSetGroups(OtherDataSetHeader header = null) {
+    private static String getSourceClassPath(DataClass dataClass) {
+        List<String> classNames = []
+        DataClass current = dataClass
+        while (current) {
+            classNames.add(0, current.label)
+            current = current.parentDataClass
+        }
+
+        classNames.collect { "${it.length()}:${it}" }.join("/")
+    }
+
+    List<OtherDataSetGroup> buildOtherDataSetGroups(
+        OtherDataSetHeader header = null,
+        String groupSourceClassPath = null) {
         List<OtherDataSetGroup> groups = []
 
         if (dataSetElements && dataSetElements.size() > 0) {
             List<OtherDataSetRow> rows = getSortedChildren().collect {dataSetComponent ->
                 buildOtherDataSetRow(dataSetComponent)
             }
-            groups.add(new OtherDataSetGroup(rows, header))
+            groups.add(new OtherDataSetGroup(rows, header, groupSourceClassPath ?: sourceClassPath))
         }
         else {
             dataSetClasses.each { dataSetClass ->
@@ -207,7 +222,7 @@ class NhsDDDataSetClass implements NhsDDDataSetComponent {
             ? new OtherDataSetHeader(OtherDataSetHeaderType.GROUP, this.name, this.description)
             : null
 
-        buildOtherDataSetGroups(groupHeader)
+        buildOtherDataSetGroups(groupHeader, sourceClassPath)
     }
 
     static OtherDataSetRow buildOtherDataSetRow(NhsDDDataSetComponent dataSetComponent) {
@@ -493,7 +508,7 @@ class NhsDDDataSetClass implements NhsDDDataSetComponent {
                                 }
                             }
                             entry(align: Align.CENTER) {
-                                p groupRepeats
+                                p groupRepeats?:""
                             }
                             entry(namest: "col3", nameend: "col${totalDepth * 2 + 4}") {
                                 p {
@@ -563,7 +578,7 @@ class NhsDDDataSetClass implements NhsDDDataSetComponent {
                         entry(namest: "col2", nameend: "col2", align: Align.CENTER) {
                             p "Group Repeats"
                             if(includeMRO) {
-                                p groupRepeats
+                                p groupRepeats?:""
                             }
                         }
                         entry(namest: "col3", nameend: "col${totalDepth*2+4}") {
@@ -768,7 +783,7 @@ class NhsDDDataSetClass implements NhsDDDataSetComponent {
                 }
             }
             entry(align: Align.CENTER, morerows: moreRows) {
-                p groupRepeats
+                p groupRepeats?:""
             }
             entry(namest: "col${currentDepth*2+1}", nameend: "col${totalDepth*2+3}") {
                 p {

@@ -22,14 +22,11 @@ import groovy.util.logging.Slf4j
 import io.micronaut.context.ApplicationContext
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
-import org.maurodata.domain.datamodel.DataElement
 import org.maurodata.domain.folder.Folder
 import org.maurodata.domain.model.AdministeredItem
-import org.maurodata.domain.model.Item
 import org.maurodata.persistence.cache.FacetCacheableRepository.MetadataCacheableRepository
 import org.maurodata.persistence.cache.ModelCacheableRepository.FolderCacheableRepository
 import org.maurodata.persistence.model.PathRepository
-import uk.nhs.datadictionary.NhsDDElement
 import uk.nhs.datadictionary.NhsDataDictionary
 import uk.nhs.datadictionary.NhsDataDictionaryComponent
 import uk.nhs.datadictionary.NhsDataDictionaryComponentFactory
@@ -47,8 +44,7 @@ import java.util.regex.Pattern
 @CompileStatic
 abstract class DataDictionaryComponentService<T extends AdministeredItem, D extends NhsDataDictionaryComponent> {
 
-    @Inject
-    MetadataCacheableRepository metadataCacheableRepository
+    @Inject MetadataCacheableRepository metadataCacheableRepository
 
     @Inject MauroPersistenceService mauroPersistenceService
 
@@ -145,28 +141,28 @@ abstract class DataDictionaryComponentService<T extends AdministeredItem, D exte
 
     static String getStereotypeByPath(String[] path) {
         if (path[0] == "te:${NhsDataDictionary.BUSINESS_DEFINITIONS_TERMINOLOGY_NAME}") {
-            return "businessDefinition"
+            return NhsDataDictionary.BUSINESS_DEFINITION_STEREOTYPE_FOR_PREVIEW
         }
         if (path[0] == "te:${NhsDataDictionary.SUPPORTING_DEFINITIONS_TERMINOLOGY_NAME}") {
-            return "supportingInformation"
+            return NhsDataDictionary.SUPPORTING_INFORMATION_STEREOTYPE_FOR_PREVIEW
         }
         if (path[0] == "te:${NhsDataDictionary.DATA_SET_CONSTRAINTS_TERMINOLOGY_NAME}") {
-            return "dataSetConstraint"
+            return NhsDataDictionary.DATASET_CONSTRAINT_STEREOTYPE_FOR_PREVIEW
         }
         if (path[0] == "dm:${NhsDataDictionary.CLASSES_MODEL_NAME}") {
             if(path[path.size() -1].startsWith("de:")) {
-                return "attribute"
+                return NhsDataDictionary.ATTRIBUTE_STEREOTYPE_FOR_PREVIEW
             }
-            return "class"
+            return NhsDataDictionary.CLASS_STEREOTYPE_FOR_PREVIEW
         }
         if (path[0] == "dm:${NhsDataDictionary.ELEMENTS_MODEL_NAME}") {
-            return "element"
+            return NhsDataDictionary.ELEMENT_STEREOTYPE_FOR_PREVIEW
         }
         if (path[0].startsWith("fo:")) {
             if(path.last().startsWith("fo:")) {
-                return "dataSet"
+                return NhsDataDictionary.DATASET_FOLDER_STEREOTYPE_FOR_PREVIEW
             } else if (path.last().startsWith("dm:")) {
-                return "dataSet"
+                return NhsDataDictionary.DATASET_STEREOTYPE_FOR_PREVIEW
             }
         }
         return null
@@ -295,7 +291,6 @@ abstract class DataDictionaryComponentService<T extends AdministeredItem, D exte
         newComponent.branchId = branchId
         newComponent.dataDictionaryComponentService = this
         NhsDataDictionary nhsDataDictionary = new NhsDataDictionary()
-        nhsDataDictionary.nhsDataDictionaryService = nhsDataDictionaryService
         nhsDataDictionaryService.setApiProperties(nhsDataDictionary)
         newComponent.fromMauroItem(nhsDataDictionary, mauroPersistenceService, catalogueItem)
         return newComponent

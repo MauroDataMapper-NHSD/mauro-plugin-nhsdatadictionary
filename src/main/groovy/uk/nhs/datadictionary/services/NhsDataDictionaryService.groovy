@@ -17,12 +17,12 @@
  */
 package uk.nhs.datadictionary.services
 
-import com.fasterxml.jackson.annotation.JsonIgnore
 import io.micronaut.context.ApplicationContext
 import org.maurodata.api.model.ModelVersionedRefDTO
 import org.maurodata.controller.folder.VersionedFolderController
 import org.maurodata.domain.facet.VersionLink
 import org.maurodata.domain.model.AdministeredItem
+import org.maurodata.domain.terminology.Term
 import org.maurodata.iso11179.domain.MetadataBundle
 
 import groovy.util.logging.Slf4j
@@ -40,12 +40,17 @@ import org.maurodata.persistence.ContentsService
 import org.maurodata.persistence.cache.AdministeredItemCacheableRepository
 import org.maurodata.persistence.cache.FacetCacheableRepository.MetadataCacheableRepository
 import org.maurodata.persistence.cache.ItemCacheableRepository
+import org.maurodata.persistence.datamodel.DataClassRepository
 import org.maurodata.persistence.datamodel.DataElementRepository
 import org.maurodata.persistence.datamodel.DataModelRepository
+import org.maurodata.persistence.datamodel.DataTypeRepository
+import org.maurodata.persistence.facet.MetadataRepository
 import org.maurodata.persistence.folder.FolderRepository
+import org.maurodata.persistence.model.PathRepository
 import org.maurodata.persistence.terminology.TerminologyRepository
 import org.maurodata.service.path.PathService
-import uk.nhs.datadictionary.DataDictionaryImportParameters
+import org.maurodata.web.ListResponse
+import org.maurodata.web.PaginationParams
 import uk.nhs.datadictionary.NhsDDAttribute
 import uk.nhs.datadictionary.NhsDDBranch
 import uk.nhs.datadictionary.NhsDDBusinessDefinition
@@ -58,8 +63,6 @@ import uk.nhs.datadictionary.NhsDDElement
 import uk.nhs.datadictionary.NhsDDSupportingInformation
 import uk.nhs.datadictionary.NhsDataDictionary
 import uk.nhs.datadictionary.NhsDataDictionaryComponent
-import uk.nhs.datadictionary.fhir.FhirBundle
-import uk.nhs.datadictionary.fhir.FhirEntry
 import uk.nhs.datadictionary.integritychecks.IntegrityCheck
 import uk.nhs.datadictionary.integritychecks.IntegrityCheckError
 import uk.nhs.datadictionary.publish.MauroCatalogueItemPathResolver
@@ -71,8 +74,6 @@ import uk.nhs.datadictionary.utils.StereotypedCatalogueItem
 
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.Paths
-import java.time.Instant
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -103,6 +104,9 @@ class NhsDataDictionaryService {
     static final String API_PROPERTY_CHANGE_LOG_FOOTER_TEXT = 'changelog.footertext'
 
     @Inject
+    PathRepository pathRepository
+
+    @Inject
     MauroPersistenceService mauroPersistenceService
 
     @Inject
@@ -119,6 +123,16 @@ class NhsDataDictionaryService {
 
     @Inject
     DataElementRepository dataElementRepository
+
+    @Inject
+    DataTypeRepository dataTypeRepository
+
+    @Inject
+    DataClassRepository dataClassRepository
+
+    @Inject
+    MetadataRepository metadataRepository
+
 
     @Inject
     DataModelRepository dataModelRepository
@@ -183,6 +197,140 @@ class NhsDataDictionaryService {
         return versionTreeModelList
 */
     }
+    ListResponse<StereotypedCatalogueItem> allItems(UUID versionedFolderId, List<String> stereotypes, String prefix = "", PaginationParams paginationParams = new PaginationParams()){
+        // Going to need to build this list quicker than building the whole contents
+        List<StereotypedCatalogueItem> response = []
+        Folder versionedFolder = folderRepository.readById(versionedFolderId)
+        long timestamp = System.currentTimeMillis()
+
+        List<Terminology> terminologies = terminologyRepository.readAllByFolderIdIn([versionedFolderId])
+        System.err.println("1: ${System.currentTimeMillis() - timestamp}")
+        timestamp = System.currentTimeMillis()
+        if(!stereotypes || stereotypes.contains(NhsDataDictionary.SUPPORTING_INFORMATION_STEREOTYPE_FOR_PREVIEW)) {
+            Terminology supportingInformationTerminology = terminologies
+                .find {it.label == NhsDataDictionary.SUPPORTING_DEFINITIONS_TERMINOLOGY_NAME}
+            List<Term> terms = termCacheableRepository.readAllByTerminologyIdIn([supportingInformationTerminology.id])
+            System.err.println("2: ${System.currentTimeMillis() - timestamp}")
+            timestamp = System.currentTimeMillis()
+            response.addAll(terms.collect {new StereotypedCatalogueItem(it, supportingInformationService.stereotype)})
+        }
+        if(!stereotypes || stereotypes.contains(NhsDataDictionary.BUSINESS_DEFINITION_STEREOTYPE_FOR_PREVIEW)) {
+            Terminology businessDefinitionTerminology = terminologies
+                .find {it.label == NhsDataDictionary.BUSINESS_DEFINITIONS_TERMINOLOGY_NAME}
+            List<Term> terms = termCacheableRepository.readAllByTerminologyIdIn([businessDefinitionTerminology.id])
+            System.err.println("3: ${System.currentTimeMillis() - timestamp}")
+            timestamp = System.currentTimeMillis()
+
+            response.addAll(terms.collect {new StereotypedCatalogueItem(it, businessDefinitionService.stereotype)})
+        }
+        if(!stereotypes || stereotypes.contains(NhsDataDictionary.DATASET_CONSTRAINT_STEREOTYPE_FOR_PREVIEW)) {
+            Terminology xmlSchemaConstraintTerminology = terminologies
+                .find {it.label == NhsDataDictionary.DATA_SET_CONSTRAINTS_TERMINOLOGY_NAME}
+            List<Term> terms = termCacheableRepository.readAllByTerminologyIdIn([xmlSchemaConstraintTerminology.id])
+            System.err.println("4: ${System.currentTimeMillis() - timestamp}")
+            timestamp = System.currentTimeMillis()
+
+            response.addAll(terms.collect {new StereotypedCatalogueItem(it, dataSetConstraintService.stereotype)})
+        }
+
+        List<DataModel> dataModels = dataModelRepository.findAllByFolderId(versionedFolderId)
+        System.err.println("5: ${System.currentTimeMillis() - timestamp}")
+        timestamp = System.currentTimeMillis()
+        if(!stereotypes || stereotypes.contains(NhsDataDictionary.ELEMENT_STEREOTYPE_FOR_PREVIEW)) {
+            DataModel elementsDataModel = dataModels.find {it.label == NhsDataDictionary.ELEMENTS_MODEL_NAME}
+            List<DataElement> elementDataElements = dataElementRepository.readAllByDataClassDataModelIdInAndLabelContains([elementsDataModel.id], prefix ?: "")
+            System.err.println("6: ${System.currentTimeMillis() - timestamp}")
+            timestamp = System.currentTimeMillis()
+
+            response.addAll(elementDataElements.collect {new StereotypedCatalogueItem(it, elementService.stereotype)})
+        }
+        DataModel classesDataModel = dataModels.find {it.label == NhsDataDictionary.CLASSES_MODEL_NAME}
+        if(!stereotypes || stereotypes.contains(NhsDataDictionary.ATTRIBUTE_STEREOTYPE_FOR_PREVIEW)) {
+            List<DataElement> attributeDataElements = dataElementRepository.readAllByDataClassDataModelIdInAndLabelContains([classesDataModel.id], prefix ?: "")
+            System.err.println("7: ${System.currentTimeMillis() - timestamp}")
+            timestamp = System.currentTimeMillis()
+
+            List<DataType> dataTypes = dataTypeRepository.readAllByDataModel(classesDataModel)
+            Map<UUID, DataType> dataTypeMap = dataTypes.collectEntries {[(it.id): it]}
+
+            response.addAll(attributeDataElements.findAll {dataElement ->
+                dataTypeMap[dataElement.dataType.id].dataTypeKind != DataType.DataTypeKind.REFERENCE_TYPE
+            }.collect {new StereotypedCatalogueItem(it, attributeService.stereotype)})
+        }
+        if(!stereotypes || stereotypes.contains(NhsDataDictionary.CLASS_STEREOTYPE_FOR_PREVIEW)) {
+            List<DataClass> classDataClasses = dataClassRepository.readAllByDataModel(classesDataModel)
+            System.err.println("8: ${System.currentTimeMillis() - timestamp}")
+            timestamp = System.currentTimeMillis()
+
+            response.addAll(classDataClasses.collect {new StereotypedCatalogueItem(it, classService.stereotype)})
+        }
+        if(!stereotypes
+            || stereotypes.contains(NhsDataDictionary.DATASET_FOLDER_STEREOTYPE_FOR_PREVIEW)
+            || stereotypes.contains(NhsDataDictionary.DATASET_STEREOTYPE_FOR_PREVIEW)) {
+            List<Folder> allDataSetFolders = []
+            List<Folder> nextFolders = []
+            do {
+                if (nextFolders.isEmpty()) {
+                    nextFolders = folderRepository.readAllByFolderIdIn([versionedFolderId])
+                } else {
+                    nextFolders = folderRepository.readAllByFolderIdIn(nextFolders.id)
+                }
+                allDataSetFolders.addAll(nextFolders)
+            } while (!nextFolders.isEmpty())
+            if (!stereotypes || stereotypes.contains(NhsDataDictionary.DATASET_FOLDER_STEREOTYPE_FOR_PREVIEW)) {
+                response.addAll(nextFolders.collect {new StereotypedCatalogueItem(it, dataSetFolderService.stereotype)})
+                System.err.println("10: ${System.currentTimeMillis() - timestamp}")
+                timestamp = System.currentTimeMillis()
+            }
+            if (!stereotypes || stereotypes.contains(NhsDataDictionary.DATASET_STEREOTYPE_FOR_PREVIEW)) {
+                List<DataModel> dataSets = dataModelRepository.readAllByFolderIdIn(allDataSetFolders.id)
+                response.addAll(dataSets.collect {new StereotypedCatalogueItem(it, dataSetService.stereotype)})
+
+                System.err.println("11: ${System.currentTimeMillis() - timestamp}")
+                timestamp = System.currentTimeMillis()
+            }
+        }
+
+        paginationParams.max = paginationParams.max ?: 100
+
+        ListResponse<StereotypedCatalogueItem> listResponse = ListResponse.from(
+            response
+            .findAll {!prefix || it.name.toLowerCase().contains(prefix.toLowerCase())}
+            .sort {it.name.toLowerCase()}, paginationParams) as ListResponse<StereotypedCatalogueItem>
+
+        // speed up the response time
+        listResponse.items.each {it.description = null}
+
+        System.err.println("12: ${System.currentTimeMillis() - timestamp}")
+        timestamp = System.currentTimeMillis()
+
+        Map<UUID, StereotypedCatalogueItem> itemResponseMap = listResponse.items.collectEntries {[(it.catalogueItemId): it]}
+
+        Set<Metadata> metadata = metadataRepository.readAllByMultiFacetAwareItemIdIn(listResponse.items.catalogueItemId)
+
+        System.err.println("13: ${System.currentTimeMillis() - timestamp}")
+        timestamp = System.currentTimeMillis()
+
+        metadata.each {md ->
+            if(md.key == 'isRetired' && md.value == 'true') {
+                itemResponseMap[md.multiFacetAwareItemId].retired = true
+            }
+        }
+
+        System.err.println("14: ${System.currentTimeMillis() - timestamp}")
+        timestamp = System.currentTimeMillis()
+
+        listResponse.items.each {stereotypedItem ->
+            List<AdministeredItem> parentItems = pathRepository.readParentItems(stereotypedItem.catalogueItem)
+            stereotypedItem.catalogueItem.updatePath()
+            stereotypedItem.mauroPath = stereotypedItem.catalogueItem.getLocalPath().toString()
+        }
+
+        return listResponse
+
+    }
+
+
 
     Map<IntegrityCheck, List<IntegrityCheckError>> integrityChecks(UUID versionedFolderId) {
         NhsDataDictionary dataDictionary = buildDataDictionary(versionedFolderId)
@@ -201,7 +349,9 @@ class NhsDataDictionaryService {
                 {it.versionLinkType == VersionLink.NEW_MODEL_VERSION_OF && it.multiFacetAwareItemId == originalFolder.id}
             if(previousVersionLink) {
                 originalFolder = folderRepository.findById(previousVersionLink.targetModelId)
-                nhsDataDictionary.previousVersions.add(originalFolder)
+                if(originalFolder) {
+                    nhsDataDictionary.previousVersions.add(originalFolder)
+                }
             } else {
                 originalFolder = null
             }
@@ -302,32 +452,27 @@ class NhsDataDictionaryService {
 
     Terminology getBusinessDefinitionTerminology(UUID versionedFolderId) {
         List<Terminology> terminologies = terminologyRepository.findAllByFolderId(versionedFolderId)
-        Terminology busDefTerminology = terminologies.find {it.label == NhsDataDictionary.BUSINESS_DEFINITIONS_TERMINOLOGY_NAME}
-        (Terminology) contentsService.loadWithContent(busDefTerminology)
+        terminologies.find {it.label == NhsDataDictionary.BUSINESS_DEFINITIONS_TERMINOLOGY_NAME}
     }
 
     Terminology getSupportingInformationTerminology(UUID versionedFolderId) {
         List<Terminology> terminologies = terminologyRepository.findAllByFolderId(versionedFolderId)
-        Terminology supDefTerminology = terminologies.find {it.label == NhsDataDictionary.SUPPORTING_DEFINITIONS_TERMINOLOGY_NAME}
-        (Terminology) contentsService.loadWithContent(supDefTerminology)
+        terminologies.find {it.label == NhsDataDictionary.SUPPORTING_DEFINITIONS_TERMINOLOGY_NAME}
     }
 
     Terminology getDataSetConstraintTerminology(UUID versionedFolderId) {
         List<Terminology> terminologies = terminologyRepository.findAllByFolderId(versionedFolderId)
-        Terminology dataSetConstraintTerminology = terminologies.find {it.label == NhsDataDictionary.DATA_SET_CONSTRAINTS_TERMINOLOGY_NAME}
-        (Terminology) contentsService.loadWithContent(dataSetConstraintTerminology)
+        terminologies.find {it.label == NhsDataDictionary.DATA_SET_CONSTRAINTS_TERMINOLOGY_NAME}
     }
 
     DataModel getElementsModel(UUID versionedFolderId) {
         List<DataModel> dataModels = dataModelRepository.findAllByFolderId(versionedFolderId)
-        DataModel elementsModel = dataModels.find {it.label == NhsDataDictionary.ELEMENTS_MODEL_NAME}
-        (DataModel) contentsService.loadWithContent(elementsModel)
+        dataModels.find {it.label == NhsDataDictionary.ELEMENTS_MODEL_NAME}
     }
 
     DataModel getClassesModel(UUID versionedFolderId) {
         List<DataModel> dataModels = dataModelRepository.findAllByFolderId(versionedFolderId)
-        DataModel classesDataModel = dataModels.find {it.label == NhsDataDictionary.CLASSES_MODEL_NAME}
-        (DataModel) contentsService.loadWithContent(classesDataModel)
+        dataModels.find {it.label == NhsDataDictionary.CLASSES_MODEL_NAME}
     }
 
     Folder getDataSetsFolder(UUID versionedFolderId) {
@@ -508,18 +653,12 @@ class NhsDataDictionaryService {
 */
 
     List<StereotypedCatalogueItem> allItemsIndex(UUID versionedFolderId) {
-        NhsDataDictionary dataDictionary = buildDataDictionary(versionedFolderId)
-
-        List<NhsDataDictionaryComponent> allItems = []
-
-        allItems.addAll(dataDictionary.dataSets.values())
-        allItems.addAll(dataDictionary.classes.values())
-        allItems.addAll(dataDictionary.elements.values())
-        allItems.addAll(dataDictionary.attributes.values())
-        allItems.addAll(dataDictionary.businessDefinitions.values())
-        allItems.addAll(dataDictionary.supportingInformation.values())
-        allItems.addAll(dataDictionary.dataSetConstraints.values())
-        return allItems.collect {new StereotypedCatalogueItem(it)}.sort {it.name.toLowerCase()}
+        List<StereotypedCatalogueItem> allItems = []
+        [elementService, dataSetService, classService, attributeService, businessDefinitionService, supportingInformationService, dataSetConstraintService]
+            .each {service ->
+                allItems.addAll(service.index(versionedFolderId, this, true))
+        }
+        return allItems.sort {it.name.toLowerCase()}
     }
 
     private static void zipFile(File fileToZip, String fileName, ZipOutputStream zipOut) throws IOException {
@@ -561,38 +700,6 @@ class NhsDataDictionaryService {
         }
     }
 
-    FhirBundle codeSystemValidationBundle(UUID versionedFolderId) {
-        NhsDataDictionary dataDictionary = buildDataDictionary(versionedFolderId)
-        String publishDate = Instant.now().toString()
-        List<FhirEntry> entries = dataDictionary.attributes.values()
-            .findAll { attribute ->
-                !attribute.isRetired() &&
-                    attribute.codes.size() > 0
-            }
-            .sort { it.name }
-            .collect {attribute ->
-                new FhirEntry( requestUrl: 'CodeSystem/$validate',
-                               resource: FhirCodeSystem.fromDDAttribute(attribute, "1.0.0", publishDate))
-            }
-
-        return new FhirBundle(type: "transaction", entries: entries)
-    }
-
-    FhirBundle valueSetValidationBundle(UUID versionedFolderId) {
-        NhsDataDictionary dataDictionary = buildDataDictionary(versionedFolderId)
-        String publishDate = Instant.now().toString()
-        List<FhirEntry> entries = dataDictionary.elements.values()
-            .findAll { element ->
-                !element.isRetired() &&
-                    element.codes.size() > 0
-            }
-            .sort { it.name }
-            .collect { element ->
-                new FhirEntry( requestUrl: 'ValueSet/$validate',
-                               resource: FhirValueSet.fromDDElement(element, "1.0.0", publishDate))
-            }
-        return new FhirBundle(type: "transaction", entries: entries)
-    }
 
     String iso11179(UUID versionedFolderId) {
         Folder thisDictionary = versionedFolderService.get(versionedFolderId)
@@ -797,4 +904,25 @@ class NhsDataDictionaryService {
 
         return ditaTestDir.toPath()
     }
+
+    List<Map<String, String>> previewPath(UUID dictionaryId, List<String> pathParams) {
+        // Implementation for previewing a path
+        Folder f = folderRepository.findById(dictionaryId)
+        List<Map<String, String>> result = []
+
+        for(String pathParam : pathParams) {
+            String completePath = "vf:" + f.label + "|" + pathParam
+            org.maurodata.domain.model.Path path = new org.maurodata.domain.model.Path(completePath)
+            String stereotype = DataDictionaryComponentService.getStereotypeByPath(pathParam.split('\\|'))
+            AdministeredItem retrievedItem = pathRepository.findResourcesByPathFromRootResource(new Folder(id: dictionaryId), path)
+            result.add([
+                'originalPath': pathParam,
+                'path': "/preview/${dictionaryId.toString()}/${stereotype}/${retrievedItem.id.toString()}".toString(),
+                'stereotype': stereotype
+            ])
+        }
+
+        return result
+    }
+
 }

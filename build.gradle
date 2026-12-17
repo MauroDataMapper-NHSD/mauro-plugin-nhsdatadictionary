@@ -11,11 +11,17 @@ version = '0.0.1-SNAPSHOT'
 
 repositories {
     mavenLocal()
-
     mavenCentral()
+    maven { url "https://mauro-repository.com/libs-snapshot-local" }
+    maven { url "https://mauro-repository.com/libs-release-local" }
 
-    // For snapshot versions of mauro-domain
-    maven {url "https://mauro-repository.com/libs-snapshot-local"}
+    // For DaisyDiff
+    // maven {url "https://packages.atlassian.com/mvn/maven-atlassian-external"}
+    // For org.cyberneko:html
+    maven {url "https://repository.ow2.org/nexus/content/repositories/public/"}
+
+    //maven {url 'https://mauro-repository.com/libs-release-local'}
+
 }
 
 
@@ -44,10 +50,10 @@ dependencies {
     compileOnly("io.micronaut:micronaut-http-server")
     compileOnly("io.micronaut.cache:micronaut-cache-core")
 
-    compileOnly('org.maurodata:mauro-domain:0.0.3-SNAPSHOT')
-    compileOnly('org.maurodata:mauro-persistence:0.0.3-SNAPSHOT')
-    compileOnly('org.maurodata:mauro-client:0.0.3-SNAPSHOT')
-    compileOnly('org.maurodata:mauro-api:0.0.3-SNAPSHOT')
+    compileOnly('org.maurodata:mauro-domain:0.0.4-SNAPSHOT')
+    compileOnly('org.maurodata:mauro-persistence:0.0.4-SNAPSHOT')
+    compileOnly('org.maurodata:mauro-client:0.0.4-SNAPSHOT')
+    compileOnly('org.maurodata:mauro-api:0.0.4-SNAPSHOT')
 
     compileOnly("io.micronaut.sql:micronaut-jdbc-hikari")
     compileOnly('com.fasterxml.uuid:java-uuid-generator:5.1.0')
@@ -56,7 +62,7 @@ dependencies {
     implementation('commons-io:commons-io:2.20.0')
     implementation('org.apache.commons:commons-lang3:3.18.0')
 
-    implementation("org.maurodata:dita-dsl-base:2.0.0-SNAPSHOT")
+    implementation("org.maurodata:dita-groovy-dsl:2.0.1-SNAPSHOT")
 
     implementation("org.maurodata:iso11179-domain:2.0.0-SNAPSHOT") {
         exclude group: "com.sun.xml.bind", module: "jaxb-impl"
@@ -68,6 +74,15 @@ dependencies {
     //implementation group: 'org.outerj.daisy', name: 'daisydiff', version: '1.3.3-atlassian-hosted'
     // Source: https://mvnrepository.com/artifact/org.eclipse.compare.core/source
     implementation 'org.eclipse.platform:org.eclipse.compare.core:3.8.800'
+
+    // For reading dataset TOS files
+    implementation 'org.apache.poi:poi-ooxml:5.4.1'
+
+
+    // For FHIR terminology exports
+    implementation 'ca.uhn.hapi.fhir:hapi-fhir-base:8.8.0'
+    //implementation 'ca.uhn.hapi.fhir:hapi-fhir-structures-dstu2:9.0.0'
+    implementation 'ca.uhn.hapi.fhir:hapi-fhir-structures-r4:8.8.0'
 
 
     implementation 'net.sourceforge.nekohtml:nekohtml:1.9.22'
@@ -118,13 +133,15 @@ dependencies {
     testImplementation("io.micronaut:micronaut-http-server")
     testImplementation("io.micronaut.cache:micronaut-cache-core")
 
-    testImplementation('org.maurodata:mauro-domain:0.0.3-SNAPSHOT')
-    testImplementation('org.maurodata:mauro-persistence:0.0.3-SNAPSHOT')
-    testImplementation('org.maurodata:mauro-client:0.0.3-SNAPSHOT')
-    testImplementation('org.maurodata:mauro-api:0.0.3-SNAPSHOT')
+    testImplementation('org.maurodata:mauro-domain:0.0.4-SNAPSHOT')
+    testImplementation('org.maurodata:mauro-persistence:0.0.4-SNAPSHOT')
+    testImplementation('org.maurodata:mauro-client:0.0.4-SNAPSHOT')
+    testImplementation('org.maurodata:mauro-api:0.0.4-SNAPSHOT')
     testImplementation('com.fasterxml.uuid:java-uuid-generator:5.1.0')
 
     testImplementation("io.micronaut.sql:micronaut-jdbc-hikari")
+
+    testImplementation('jakarta.servlet:jakarta.servlet-api:6.1.0')
 }
 
 
@@ -138,6 +155,7 @@ micronaut {
 }
 
 shadowJar {
+    zip64 true
     dependencies {
         exclude(dependency("org.apache.groovy:groovy-xml"))
     }
@@ -166,7 +184,66 @@ publishing {
     }
 }
 
-test {
+
+def testDataDir = layout.buildDirectory.dir('test-data')
+
+def s3TestDataLocation =
+    's3://data-dictionary-ci-assets/'
+
+def awsExecutable = providers.gradleProperty('awsExecutable')
+    .orElse('/usr/local/bin/aws')
+
+
+tasks.register('downloadIntegrationTestData', Exec) {
+    inputs.property('s3Location', s3TestDataLocation)
+    outputs.dir(testDataDir)
+
+    doFirst {
+        delete testDataDir
+        testDataDir.get().asFile.mkdirs()
+
+        commandLine awsExecutable.get(), 's3', 'sync',
+                    s3TestDataLocation,
+                    testDataDir.get().asFile.absolutePath
+    }
+}
+
+tasks.register('integrationTest', Test) {
+    description = 'Runs integration tests'
+    group = 'verification'
+
+    testClassesDirs = sourceSets.integrationTest.output.classesDirs
+    classpath = sourceSets.integrationTest.runtimeClasspath
+
+    dependsOn tasks.named('integrationTestClasses')
+    dependsOn tasks.named('downloadIntegrationTestData')
+
+    systemProperty 'test.data.dir',
+                   testDataDir.get().asFile.absolutePath
+
+    inputs.dir(testDataDir)
+
+    useJUnitPlatform()
+
+    shouldRunAfter tasks.named('test')
+}
+
+sourceSets {
+    integrationTest {
+        groovy.srcDir 'src/integrationTest/groovy'
+        resources.srcDir 'src/test/resources'
+
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+configurations {
+    integrationTestImplementation.extendsFrom testImplementation
+    integrationTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
+integrationTest {
     useJUnitPlatform()
     minHeapSize = "1g" // initial heap size
     maxHeapSize = "20g" // maximum heap size

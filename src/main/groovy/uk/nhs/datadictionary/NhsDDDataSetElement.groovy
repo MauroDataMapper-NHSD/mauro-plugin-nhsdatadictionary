@@ -69,7 +69,7 @@ class NhsDDDataSetElement implements NhsDDDataSetComponent {
     NhsDDDataSetElement(DataElement dataElement, NhsDataDictionary dataDictionary, MauroPersistenceService mauroPersistenceService, UUID branchId) {
         this(dataElement)
         this.branchId = branchId
-        if(dataDictionary) {
+        if(dataDictionary && dataDictionary.elements) {
             this.dataDictionary = dataDictionary
             if(dataDictionary.elements[name]) {
                 this.reuseElement = dataDictionary.elements[name]
@@ -78,6 +78,7 @@ class NhsDDDataSetElement implements NhsDDDataSetComponent {
             }
         } else {
             if(dataElement.semanticLinks.size() == 1) {
+                System.err.println(dataElement.semanticLinks.first().target.label)
                 DataElement targetDataElement = mauroPersistenceService.dataElementCacheableRepository.findById(dataElement.semanticLinks[0].targetMultiFacetAwareItemId)
                 reuseElement = new NhsDDElement(targetDataElement).fromMauroItem(dataDictionary, mauroPersistenceService, targetDataElement)
                 reuseElement.branchId = branchId
@@ -103,7 +104,7 @@ class NhsDDDataSetElement implements NhsDDDataSetComponent {
     }
 
     def createHtmlLink(MarkupBuilder markupBuilder) {
-        String link = "#/preview/${dataDictionary.containingVersionedFolder.id.toString()}/element/${elementId.toString()}"
+        String link = "/preview/${dataDictionary.containingVersionedFolder.id.toString()}/element/${elementId.toString()}"
         markupBuilder.a (href: link, class: "element") {
             mkp.yield(name)
         }
