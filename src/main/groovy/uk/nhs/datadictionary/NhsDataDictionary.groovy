@@ -127,6 +127,9 @@ class NhsDataDictionary {
     static final String SUPPORTING_INFORMATION_STEREOTYPE_FOR_PREVIEW = "supportingInformation"
     static final String WEBPAGE_STEREOTYPE_FOR_PREVIEW = "webPage"
 
+    List<Folder> previousVersions = []
+
+
     /**
      * This is the HTML link pattern to use when reading the XML ingest files
      */

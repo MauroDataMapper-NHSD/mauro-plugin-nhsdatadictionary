@@ -20,6 +20,7 @@ package uk.nhs.datadictionary.services
 import io.micronaut.context.ApplicationContext
 import org.maurodata.api.model.ModelVersionedRefDTO
 import org.maurodata.controller.folder.VersionedFolderController
+import org.maurodata.domain.facet.VersionLink
 import org.maurodata.domain.model.AdministeredItem
 import org.maurodata.domain.terminology.Term
 import org.maurodata.iso11179.domain.MetadataBundle
@@ -47,6 +48,7 @@ import org.maurodata.persistence.facet.MetadataRepository
 import org.maurodata.persistence.folder.FolderRepository
 import org.maurodata.persistence.model.PathRepository
 import org.maurodata.persistence.terminology.TerminologyRepository
+import org.maurodata.service.path.PathService
 import org.maurodata.web.ListResponse
 import org.maurodata.web.PaginationParams
 import uk.nhs.datadictionary.NhsDDAttribute
@@ -60,6 +62,7 @@ import uk.nhs.datadictionary.NhsDDDataSetFolder
 import uk.nhs.datadictionary.NhsDDElement
 import uk.nhs.datadictionary.NhsDDSupportingInformation
 import uk.nhs.datadictionary.NhsDataDictionary
+import uk.nhs.datadictionary.NhsDataDictionaryComponent
 import uk.nhs.datadictionary.integritychecks.IntegrityCheck
 import uk.nhs.datadictionary.integritychecks.IntegrityCheckError
 import uk.nhs.datadictionary.publish.MauroCatalogueItemPathResolver
@@ -346,7 +349,9 @@ class NhsDataDictionaryService {
                 {it.versionLinkType == VersionLink.NEW_MODEL_VERSION_OF && it.multiFacetAwareItemId == originalFolder.id}
             if(previousVersionLink) {
                 originalFolder = folderRepository.findById(previousVersionLink.targetModelId)
-                nhsDataDictionary.previousVersions.add(originalFolder)
+                if(originalFolder) {
+                    nhsDataDictionary.previousVersions.add(originalFolder)
+                }
             } else {
                 originalFolder = null
             }
