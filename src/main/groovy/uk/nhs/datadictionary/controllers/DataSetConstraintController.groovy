@@ -17,22 +17,44 @@
  */
 package uk.nhs.datadictionary.controllers
 
+import groovy.transform.CompileStatic
+import groovy.util.logging.Slf4j
+import io.micronaut.core.annotation.Nullable
+import io.micronaut.http.annotation.Controller
+import io.micronaut.http.annotation.Get
+import io.micronaut.http.annotation.QueryValue
+import io.micronaut.security.annotation.Secured
+import io.micronaut.security.rules.SecurityRule
+import jakarta.inject.Inject
 import org.maurodata.domain.terminology.Term
-import uk.nhs.datadictionary.services.DataDictionaryComponentService
+import uk.nhs.datadictionary.NhsDDDataSetConstraint
+import uk.nhs.datadictionary.api.DataSetConstraintApi
+import uk.nhs.datadictionary.services.DataSetConstraintService
+import uk.nhs.datadictionary.utils.StereotypedCatalogueItem
 
-class DataSetConstraintController extends DataDictionaryComponentController<Term> {
+@CompileStatic
+@Controller()
+@Secured(SecurityRule.IS_AUTHENTICATED)
+@Slf4j
+class DataSetConstraintController extends DataDictionaryComponentController<Term, NhsDDDataSetConstraint> implements DataSetConstraintApi {
 
-    static responseFormats = ['json', 'xml']
+    @Inject DataSetConstraintService service
 
     @Override
-    String getParameterIdKey() {
-        "dataSetConstraintId"
+    @Get('api/nhsdd/{dictionaryId}/preview/dataSetConstraints')
+    List<StereotypedCatalogueItem> index(UUID dictionaryId, @Nullable @QueryValue Boolean includeDeleted) {
+        indexHelper(dictionaryId, includeDeleted)
     }
 
-
+    @Override
+    @Get('api/nhsdd/{dictionaryId}/preview/dataSetConstraints/{dataSetConstraintId}')
+    NhsDDDataSetConstraint show(UUID dictionaryId, UUID dataSetConstraintId) {
+        showHelper(dictionaryId, dataSetConstraintId)
+    }
 
     @Override
-    DataDictionaryComponentService getService() {
-        return dataSetConstraintService
+    @Get('api/nhsdd/{dictionaryId}/preview/dataSetConstraints/{dataSetConstraintId}/whereUsed')
+    List<Map<String, Object>> whereUsed(UUID dictionaryId, UUID dataSetConstraintId) {
+        whereUsedHelper(dictionaryId, dataSetConstraintId)
     }
 }

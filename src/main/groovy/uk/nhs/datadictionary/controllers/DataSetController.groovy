@@ -17,23 +17,44 @@
  */
 package uk.nhs.datadictionary.controllers
 
+import groovy.transform.CompileStatic
+import groovy.util.logging.Slf4j
+import io.micronaut.core.annotation.Nullable
+import io.micronaut.http.annotation.Controller
+import io.micronaut.http.annotation.Get
+import io.micronaut.http.annotation.QueryValue
+import io.micronaut.security.annotation.Secured
+import io.micronaut.security.rules.SecurityRule
+import jakarta.inject.Inject
 import org.maurodata.domain.datamodel.DataModel
-import uk.nhs.datadictionary.services.DataDictionaryComponentService
+import uk.nhs.datadictionary.NhsDDDataSet
+import uk.nhs.datadictionary.api.DataSetApi
+import uk.nhs.datadictionary.services.DataSetService
+import uk.nhs.datadictionary.utils.StereotypedCatalogueItem
 
-class DataSetController extends DataDictionaryComponentController<DataModel> {
+@CompileStatic
+@Controller()
+@Secured(SecurityRule.IS_AUTHENTICATED)
+@Slf4j
+class DataSetController extends DataDictionaryComponentController<DataModel, NhsDDDataSet> implements DataSetApi {
 
-    static responseFormats = ['json', 'xml']
+    @Inject DataSetService service
 
     @Override
-    String getParameterIdKey() {
-        "dataSetId"
+    @Get('api/nhsdd/{dictionaryId}/preview/dataSets')
+    List<StereotypedCatalogueItem> index(UUID dictionaryId, @Nullable @QueryValue Boolean includeDeleted) {
+        indexHelper(dictionaryId, includeDeleted)
     }
-
-
 
     @Override
-    DataDictionaryComponentService getService() {
-        return dataSetService
+    @Get('api/nhsdd/{dictionaryId}/preview/dataSets/{dataSetId}')
+    NhsDDDataSet show(UUID dictionaryId, UUID dataSetId) {
+        showHelper(dictionaryId, dataSetId)
     }
 
+    @Override
+    @Get('api/nhsdd/{dictionaryId}/preview/dataSets/{dataSetId}/whereUsed')
+    List<Map<String, Object>> whereUsed(UUID dictionaryId, UUID dataSetId) {
+        whereUsedHelper(dictionaryId, dataSetId)
+    }
 }

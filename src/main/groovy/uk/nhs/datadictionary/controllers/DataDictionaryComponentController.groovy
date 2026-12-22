@@ -19,48 +19,40 @@ package uk.nhs.datadictionary.controllers
 
 import jakarta.inject.Inject
 import org.maurodata.domain.model.AdministeredItem
+import uk.nhs.datadictionary.NhsDataDictionary
 import uk.nhs.datadictionary.NhsDataDictionaryComponent
-import uk.nhs.datadictionary.services.AttributeService
-import uk.nhs.datadictionary.services.BusinessDefinitionService
-import uk.nhs.datadictionary.services.ClassService
 import uk.nhs.datadictionary.services.DataDictionaryComponentService
-import uk.nhs.datadictionary.services.DataSetConstraintService
-import uk.nhs.datadictionary.services.DataSetFolderService
-import uk.nhs.datadictionary.services.DataSetService
-import uk.nhs.datadictionary.services.ElementService
 import uk.nhs.datadictionary.services.NhsDataDictionaryService
-import uk.nhs.datadictionary.services.SupportingInformationService
+import uk.nhs.datadictionary.utils.StereotypedCatalogueItem
 
-abstract class DataDictionaryComponentController<T extends AdministeredItem> {
-	static responseFormats = ['json', 'xml']
-
-    @Inject DataSetService dataSetService
-    @Inject ElementService elementService
-    @Inject ClassService classService
-    @Inject AttributeService attributeService
-    @Inject BusinessDefinitionService businessDefinitionService
-    @Inject SupportingInformationService supportingInformationService
-    @Inject DataSetConstraintService dataSetConstraintService
-    @Inject DataSetFolderService dataSetFolderService
+abstract class DataDictionaryComponentController<T extends AdministeredItem, D extends NhsDataDictionaryComponent> {
 
     @Inject NhsDataDictionaryService nhsDataDictionaryService
 
-    abstract DataDictionaryComponentService getService()
+    abstract DataDictionaryComponentService<T, D> getService()
 
-    abstract String getParameterIdKey()
+    abstract List<StereotypedCatalogueItem> index(UUID dictionaryId, Boolean includeDeleted)
 
-/*
-    def index(UUID dictionaryId, Boolean includeDeleted = false) {
-        return getService().index(UUID.fromString(params.versionedFolderId), params.boolean('includeRetired')?:false)
+    abstract List<Map<String, Object>> whereUsed(UUID dictionaryId, UUID itemId)
+
+    abstract D show(UUID dictionaryId, UUID itemId)
+
+
+    List<StereotypedCatalogueItem> indexHelper(UUID dictionaryId, Boolean includeDeleted) {
+        nhsDataDictionaryService.checkAccessRights(dictionaryId)
+        getService().index(dictionaryId, nhsDataDictionaryService, includeDeleted)
     }
 
-    def show() {
-        respond getService().show(UUID.fromString(params.versionedFolderId), params.id)
+    D showHelper(UUID dictionaryId, UUID itemId) {
+        nhsDataDictionaryService.checkAccessRights(dictionaryId)
+        getService().show(dictionaryId, itemId, nhsDataDictionaryService)
     }
 
-    def whereUsed() {
-        List<NhsDataDictionaryComponent> whereUsed =  getService().getWhereUsed(UUID.fromString(params.versionedFolderId), params[getParameterIdKey()])
-        respond whereUsed
+
+    List<Map<String, Object>> whereUsedHelper(UUID dictionaryId, UUID itemId) {
+        nhsDataDictionaryService.checkAccessRights(dictionaryId)
+        NhsDataDictionary dataDictionary = nhsDataDictionaryService.buildDataDictionary(dictionaryId)
+        getService().getWhereUsed(dataDictionary, itemId)
     }
-*/
+
 }

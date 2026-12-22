@@ -24,14 +24,6 @@ import io.micronaut.http.annotation.QueryValue
 import io.micronaut.http.server.types.files.StreamedFile
 import org.maurodata.api.MauroApi
 import org.maurodata.domain.folder.Folder
-import uk.nhs.datadictionary.NhsDDAttribute
-import uk.nhs.datadictionary.NhsDDBusinessDefinition
-import uk.nhs.datadictionary.NhsDDClass
-import uk.nhs.datadictionary.NhsDDDataSet
-import uk.nhs.datadictionary.NhsDDDataSetConstraint
-import uk.nhs.datadictionary.NhsDDDataSetFolder
-import uk.nhs.datadictionary.NhsDDElement
-import uk.nhs.datadictionary.NhsDDSupportingInformation
 import uk.nhs.datadictionary.publish.changePaper.ChangePaperPreview
 import uk.nhs.datadictionary.utils.StereotypedCatalogueItem
 
@@ -53,82 +45,6 @@ interface NhsDataDictionaryApi {
 
     @Get('api/nhsdd/{dictionaryId}/preview/changePaper')
     ChangePaperPreview previewChangePaper(UUID dictionaryId, @Nullable @QueryValue Boolean includeDataSets)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/elements')
-    List<StereotypedCatalogueItem> indexElements(UUID dictionaryId, @Nullable @QueryValue Boolean includeDeleted)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/elements/{elementId}')
-    NhsDDElement showElement(UUID dictionaryId, UUID elementId)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/elements/{elementId}/whereUsed')
-    List<Map<String, Object>> elementWhereUsed(UUID dictionaryId, UUID elementId)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/attributes')
-    List<StereotypedCatalogueItem> indexAttributes(UUID dictionaryId, @Nullable @QueryValue Boolean includeDeleted)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/attributes/{attributeId}')
-    NhsDDAttribute showAttribute(UUID dictionaryId, UUID attributeId)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/attributes/{attributeId}/whereUsed')
-    List<Map<String, Object>> attributeWhereUsed(UUID dictionaryId, UUID attributeId)
-
-
-    @Get('api/nhsdd/{dictionaryId}/preview/classes')
-    List<StereotypedCatalogueItem> indexClasses(UUID dictionaryId, @Nullable @QueryValue Boolean includeDeleted)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/classes/{classId}')
-    NhsDDClass showClass(UUID dictionaryId, UUID classId)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/classes/{classId}/whereUsed')
-    List<Map<String, Object>> classWhereUsed(UUID dictionaryId, UUID classId)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/businessDefinitions')
-    List<StereotypedCatalogueItem> indexBusinessDefinitions(UUID dictionaryId, @Nullable @QueryValue Boolean includeDeleted)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/businessDefinitions/{businessDefinitionId}')
-    NhsDDBusinessDefinition showBusinessDefinition(UUID dictionaryId, UUID businessDefinitionId)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/businessDefinitions/{businessDefinitionId}/whereUsed')
-    List<Map<String, Object>> businessDefinitionWhereUsed(UUID dictionaryId, UUID businessDefinitionId)
-
-
-    @Get('api/nhsdd/{dictionaryId}/preview/supportingInformation')
-    List<StereotypedCatalogueItem> indexSupportingInformation(UUID dictionaryId, @Nullable @QueryValue Boolean includeDeleted)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/supportingInformation/{supportingInformationId}')
-    NhsDDSupportingInformation showSupportingInformation(UUID dictionaryId, UUID supportingInformationId)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/supportingInformation/{supportingInformationId}/whereUsed')
-    List<Map<String, Object>> supportingInformationWhereUsed(UUID dictionaryId, UUID supportingInformationId)
-
-
-    @Get('api/nhsdd/{dictionaryId}/preview/dataSetConstraints')
-    List<StereotypedCatalogueItem> indexDataSetConstraints(UUID dictionaryId, @Nullable @QueryValue Boolean includeDeleted)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/dataSetConstraints/{dataSetConstraintId}')
-    NhsDDDataSetConstraint showDataSetConstraint(UUID dictionaryId, UUID dataSetConstraintId)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/dataSetConstraints/{dataSetConstraintId}/whereUsed')
-    List<Map<String, Object>> dataSetConstraintWhereUsed(UUID dictionaryId, UUID dataSetConstraintId)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/dataSets')
-    List<StereotypedCatalogueItem> indexDataSets(UUID dictionaryId, @Nullable @QueryValue Boolean includeDeleted)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/dataSets/{dataSetId}')
-    NhsDDDataSet showDataSet(UUID dictionaryId, UUID dataSetId)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/dataSets/{dataSetId}/whereUsed')
-    List<Map<String, Object>> dataSetWhereUsed(UUID dictionaryId, UUID dataSetId)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/dataSetFolders/root')
-    NhsDDDataSetFolder indexDataSetFolders(UUID dictionaryId)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/dataSetFolders/{dataSetFolderId}')
-    NhsDDDataSetFolder indexDataSetFolders(UUID dictionaryId, UUID dataSetFolderId)
-
-    @Get('api/nhsdd/{dictionaryId}/preview/dataSetFolders/{dataSetFolderId}/whereUsed')
-    List<Map<String, Object>> dataSetFolderWhereUsed(UUID dictionaryId, UUID dataSetFolderId)
-
 
     @Get('api/nhsdd/{dictionaryId}/preview/allItemsIndex')
     List<StereotypedCatalogueItem> allItemsIndex(UUID dictionaryId)

@@ -18,10 +18,13 @@
 package uk.nhs.datadictionary.services
 
 import io.micronaut.context.ApplicationContext
+import io.micronaut.http.HttpStatus
+import org.maurodata.ErrorHandler
 import org.maurodata.api.model.ModelVersionedRefDTO
 import org.maurodata.controller.folder.VersionedFolderController
 import org.maurodata.domain.facet.VersionLink
 import org.maurodata.domain.model.AdministeredItem
+import org.maurodata.domain.security.Role
 import org.maurodata.domain.terminology.Term
 import org.maurodata.iso11179.domain.MetadataBundle
 
@@ -48,6 +51,7 @@ import org.maurodata.persistence.facet.MetadataRepository
 import org.maurodata.persistence.folder.FolderRepository
 import org.maurodata.persistence.model.PathRepository
 import org.maurodata.persistence.terminology.TerminologyRepository
+import org.maurodata.security.AccessControlService
 import org.maurodata.service.path.PathService
 import org.maurodata.web.ListResponse
 import org.maurodata.web.PaginationParams
@@ -80,6 +84,10 @@ import java.util.zip.ZipOutputStream
 @Slf4j
 @Singleton
 class NhsDataDictionaryService {
+
+    @Inject
+    AccessControlService accessControlService
+
 
     @Inject
     List<IntegrityCheck> integrityChecks
@@ -924,5 +932,12 @@ class NhsDataDictionaryService {
 
         return result
     }
+
+    void checkAccessRights(UUID branchId) {
+        Folder folder = folderRepository.findById(branchId)
+        ErrorHandler.handleErrorOnNullObject(HttpStatus.NOT_FOUND, folder, "Item with id ${branchId} not found")
+        accessControlService.checkRole(Role.READER, folder)
+    }
+
 
 }

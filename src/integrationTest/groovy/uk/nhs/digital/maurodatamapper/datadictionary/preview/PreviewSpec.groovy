@@ -25,6 +25,10 @@ import uk.nhs.datadictionary.NhsDDAttribute
 import uk.nhs.datadictionary.NhsDataDictionaryImporter
 import uk.nhs.datadictionary.NhsDataDictionaryWebsiteExporter
 import uk.nhs.datadictionary.github.client.GitHubConfiguration
+import uk.nhs.datadictionary.api.AttributeApi
+import uk.nhs.datadictionary.api.BusinessDefinitionApi
+import uk.nhs.datadictionary.api.ClassApi
+import uk.nhs.datadictionary.api.ElementApi
 import uk.nhs.datadictionary.api.NhsDataDictionaryApi
 import uk.nhs.datadictionary.utils.StereotypedCatalogueItem
 import uk.nhs.digital.maurodatamapper.datadictionary.DictionaryIntegrationSpec
@@ -56,6 +60,11 @@ class PreviewSpec extends DictionaryIntegrationSpec {
 
     @Inject
     FolderApi folderApi
+
+    @Inject @Shared ElementApi elementApi
+    @Inject @Shared AttributeApi attributeApi
+    @Inject @Shared BusinessDefinitionApi businessDefinitionApi
+    @Inject @Shared ClassApi classApi
 
 
 
@@ -144,8 +153,8 @@ class PreviewSpec extends DictionaryIntegrationSpec {
 
     void "Preview Attribute"() {
         when:
-        List<StereotypedCatalogueItem> attributeList = nhsDataDictionaryAPI.indexAttributes(rootId, true)
-        List<StereotypedCatalogueItem> businessDefinitionList = nhsDataDictionaryAPI.indexBusinessDefinitions(rootId, true)
+        List<StereotypedCatalogueItem> attributeList = attributeApi.index(rootId, true)
+        List<StereotypedCatalogueItem> businessDefinitionList = businessDefinitionApi.index(rootId, true)
 
         then:
         attributeList.size() == 2726
@@ -177,10 +186,10 @@ class PreviewSpec extends DictionaryIntegrationSpec {
 
     void "Preview Element"() {
         when:
-        List<StereotypedCatalogueItem> elementList = nhsDataDictionaryAPI.indexElements(rootId, true)
-        List<StereotypedCatalogueItem> attributeList = nhsDataDictionaryAPI.indexAttributes(rootId, true)
-        List<StereotypedCatalogueItem> businessDefinitionList = nhsDataDictionaryAPI.indexBusinessDefinitions(rootId, true)
-        List<StereotypedCatalogueItem> classList = nhsDataDictionaryAPI.indexClasses(rootId, true)
+        List<StereotypedCatalogueItem> elementList = elementApi.index(rootId, true)
+        List<StereotypedCatalogueItem> attributeList = attributeApi.index(rootId, true)
+        List<StereotypedCatalogueItem> businessDefinitionList = businessDefinitionApi.index(rootId, true)
+        List<StereotypedCatalogueItem> classList = classApi.index(rootId, true)
 
         then:
         System.err.println(elementList.size())

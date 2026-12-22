@@ -64,7 +64,7 @@ abstract class DataDictionaryComponentService<T extends AdministeredItem, D exte
             .sort {it.name}
     }
 
-    abstract def show(UUID versionedFolderId, UUID id, NhsDataDictionaryService nhsDataDictionaryService)
+    abstract D show(UUID versionedFolderId, UUID id, NhsDataDictionaryService nhsDataDictionaryService)
 
     abstract Set<T> getAll(UUID dictionaryFolderId, NhsDataDictionaryService nhsDataDictionaryService, Boolean includeRetired = false)
 

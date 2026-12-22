@@ -41,14 +41,15 @@ import spock.lang.Ignore
 import spock.lang.Shared
 import spock.lang.Specification
 import uk.nhs.datadictionary.DataDictionaryImportParameters
-import uk.nhs.datadictionary.NhsDDElement
 import uk.nhs.datadictionary.NhsDataDictionary
 import uk.nhs.datadictionary.NhsDataDictionaryImporter
+import uk.nhs.datadictionary.api.ElementApi
 import uk.nhs.datadictionary.controllers.NhsDataDictionaryController
 import uk.nhs.datadictionary.integritychecks.IntegrityCheck
 import uk.nhs.datadictionary.publish.website.WebsiteUtility
 import uk.nhs.datadictionary.services.NhsDataDictionaryService
 import uk.nhs.datadictionary.services.TestingService
+import uk.nhs.datadictionary.utils.StereotypedCatalogueItem
 
 import java.nio.file.Files
 import java.nio.file.Path
@@ -78,6 +79,9 @@ class IngestSpec extends Specification {
 
     @Inject
     NhsDataDictionaryController nhsDataDictionaryController
+
+    @Inject
+    ElementApi elementApi
 
     @Inject
     WebsiteUtility websiteUtility
@@ -172,7 +176,7 @@ class IngestSpec extends Specification {
         branches.find{it.id == response.items.first().id}
 
         when:
-        List<NhsDDElement> elements = nhsDataDictionaryController.indexElements(response.items.first().id, false)
+        List<StereotypedCatalogueItem> elements = elementApi.index(response.items.first().id, false)
 
         then:
         elements.size() == 2624

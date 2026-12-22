@@ -17,21 +17,44 @@
  */
 package uk.nhs.datadictionary.controllers
 
+import groovy.transform.CompileStatic
+import groovy.util.logging.Slf4j
+import io.micronaut.core.annotation.Nullable
+import io.micronaut.http.annotation.Controller
+import io.micronaut.http.annotation.Get
+import io.micronaut.http.annotation.QueryValue
+import io.micronaut.security.annotation.Secured
+import io.micronaut.security.rules.SecurityRule
+import jakarta.inject.Inject
 import org.maurodata.domain.terminology.Term
-import uk.nhs.datadictionary.services.DataDictionaryComponentService
+import uk.nhs.datadictionary.NhsDDBusinessDefinition
+import uk.nhs.datadictionary.api.BusinessDefinitionApi
+import uk.nhs.datadictionary.services.BusinessDefinitionService
+import uk.nhs.datadictionary.utils.StereotypedCatalogueItem
 
-class BusinessDefinitionController extends DataDictionaryComponentController<Term>{
-    static responseFormats = ['json', 'xml']
+@CompileStatic
+@Controller()
+@Secured(SecurityRule.IS_AUTHENTICATED)
+@Slf4j
+class BusinessDefinitionController extends DataDictionaryComponentController<Term, NhsDDBusinessDefinition> implements BusinessDefinitionApi {
+    @Inject BusinessDefinitionService service
 
     @Override
-    String getParameterIdKey() {
-        "businessDefinitionId"
+    @Get('api/nhsdd/{dictionaryId}/preview/businessDefinitions')
+    List<StereotypedCatalogueItem> index(UUID dictionaryId, @Nullable @QueryValue Boolean includeDeleted) {
+        indexHelper(dictionaryId, includeDeleted)
     }
 
+    @Override
+    @Get('api/nhsdd/{dictionaryId}/preview/businessDefinitions/{businessDefinitionId}')
+    NhsDDBusinessDefinition show(UUID dictionaryId, UUID businessDefinitionId) {
+        showHelper(dictionaryId, businessDefinitionId)
+    }
 
     @Override
-    DataDictionaryComponentService getService() {
-        return businessDefinitionService
+    @Get('api/nhsdd/{dictionaryId}/preview/businessDefinitions/{businessDefinitionId}/whereUsed')
+    List<Map<String, Object>> whereUsed(UUID dictionaryId, UUID businessDefinitionId) {
+        whereUsedHelper(dictionaryId, businessDefinitionId)
     }
 }
 

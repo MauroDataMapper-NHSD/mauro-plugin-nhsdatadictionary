@@ -17,23 +17,49 @@
  */
 package uk.nhs.datadictionary.controllers
 
+import groovy.transform.CompileStatic
+import groovy.util.logging.Slf4j
+import io.micronaut.core.annotation.Nullable
+import io.micronaut.http.annotation.Controller
+import io.micronaut.http.annotation.Get
+import io.micronaut.http.annotation.QueryValue
+import io.micronaut.security.annotation.Secured
+import io.micronaut.security.rules.SecurityRule
+import jakarta.inject.Inject
 import org.maurodata.domain.folder.Folder
-import uk.nhs.datadictionary.services.DataDictionaryComponentService
+import uk.nhs.datadictionary.NhsDDDataSetFolder
+import uk.nhs.datadictionary.api.DataSetFolderApi
+import uk.nhs.datadictionary.services.DataSetFolderService
+import uk.nhs.datadictionary.utils.StereotypedCatalogueItem
 
-class DataSetFolderController extends DataDictionaryComponentController<Folder> {
+@CompileStatic
+@Controller()
+@Secured(SecurityRule.IS_AUTHENTICATED)
+@Slf4j
+class DataSetFolderController extends DataDictionaryComponentController<Folder, NhsDDDataSetFolder> implements DataSetFolderApi {
 
-    static responseFormats = ['json', 'xml']
+    @Inject DataSetFolderService service
 
     @Override
-    String getParameterIdKey() {
-        "dataFolderId"
+    @Get('api/nhsdd/{dictionaryId}/preview/dataSetFolders')
+    List<StereotypedCatalogueItem> index(UUID dictionaryId, @Nullable @QueryValue Boolean includeDeleted) {
+        indexHelper(dictionaryId, includeDeleted)
     }
 
-
+    @Get('api/nhsdd/{dictionaryId}/preview/dataSetFolders/root')
+    NhsDDDataSetFolder root(UUID dictionaryId) {
+        showHelper(dictionaryId, null)
+    }
 
     @Override
-    DataDictionaryComponentService getService() {
-        return dataSetFolderService
+    @Get('api/nhsdd/{dictionaryId}/preview/dataSetFolders/{dataSetFolderId}')
+    NhsDDDataSetFolder show(UUID dictionaryId, UUID dataSetFolderId) {
+        showHelper(dictionaryId, dataSetFolderId)
     }
 
+    @Override
+    @Get('api/nhsdd/{dictionaryId}/preview/dataSetFolders/{dataSetFolderId}/whereUsed')
+    List<Map<String, Object>> whereUsed(UUID dictionaryId, UUID dataSetFolderId) {
+        whereUsedHelper(dictionaryId, dataSetFolderId)
+    }
 }
